@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { prisma } from "../config/db.js";
 import { classifyComment } from "../parsers/order-parser.js";
 import { createOrderFromComment } from "../services/order-service.js";
+import { sendOrderConfirmation } from "../services/messenger-reply-service.js";
 
 export async function webhookRoutes(app: FastifyInstance) {
   app.addContentTypeParser(
@@ -172,6 +173,14 @@ export async function webhookRoutes(app: FastifyInstance) {
                     orderId: result.order.id,
                   },
                   "Order created from Facebook comment",
+                );
+
+                  
+                // Réponse Messenger en arrière-plan : un échec n'affecte jamais la commande.
+                void sendOrderConfirmation(
+                  result.order.id,
+                  commentId,
+                  req.log,
                 );
               } else if (
                 "duplicate" in result &&

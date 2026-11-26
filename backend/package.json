@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --import tsx --test src/tests/test-order-parser.ts",
+       "test": "node --import tsx --test src/tests/test-order-parser.ts src/tests/test-messenger.ts",
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",

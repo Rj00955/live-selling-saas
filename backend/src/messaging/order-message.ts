@@ -1,0 +1,54 @@
+// Texte du message envoyé au client après la création d'une commande.
+// Fichier volontairement sans dépendance (ni base de données, ni réseau) :
+// il se teste seul.
+
+export type OrderMessageData = {
+  customerName: string | null;
+  quantity: number;
+  productName: string;
+  size: string | null;
+  color: string | null;
+  unitPrice: number;
+  reservationHours: number;
+};
+
+function formatAmount(amount: number): string {
+  // Espaces ordinaires : certains clients Messenger affichent mal les espaces insécables.
+  return new Intl.NumberFormat("fr-FR")
+    .format(amount)
+    .replace(/[\u202f\u00a0]/g, " ");
+}
+
+function formatVariant(size: string | null, color: string | null): string {
+  const parts = [size, color].filter((part): part is string => Boolean(part));
+  return parts.length > 0 ? ` (${parts.join(", ")})` : "";
+}
+
+export function buildOrderConfirmationText(data: OrderMessageData): string {
+  const name = data.customerName?.trim();
+  const item = `${data.quantity} x ${data.productName}${formatVariant(
+    data.size,
+    data.color,
+  )}`;
+  const total = `${formatAmount(data.quantity * data.unitPrice)} Ar`;
+
+  // Meta n'autorise qu'un seul message par commentaire : la conversation ne
+  // continue que si le client répond. Le message l'invite donc à répondre.
+  const malagasy = [
+    name ? `Salama ${name}!` : "Salama!",
+    `Voaray ny commande-nao: ${item}.`,
+    `Vola: ${total}.`,
+    `Voatokana ho anao mandritra ny ${data.reservationHours} ora ny entana.`,
+    "Valio ity hafatra ity mba hanohizana ny fandoavana sy ny fanaterana.",
+  ].join(" ");
+
+  const french = [
+    name ? `Bonjour ${name} !` : "Bonjour !",
+    `Votre commande est bien reçue : ${item}.`,
+    `Montant : ${total}.`,
+    `Le produit est réservé pour vous pendant ${data.reservationHours} h.`,
+    "Répondez à ce message pour continuer (paiement et livraison).",
+  ].join(" ");
+
+  return `${malagasy}\n\n${french}`;
+}
