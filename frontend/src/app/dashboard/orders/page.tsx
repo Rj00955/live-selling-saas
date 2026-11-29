@@ -3,6 +3,7 @@
 import { apiFetch } from "../../../lib/api";
 import { useAuth } from "../../../components/auth-provider";
 import { useCallback, useEffect, useState } from "react";
+import { MessagesPanel } from "../../../components/messages-panel";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
@@ -312,7 +313,7 @@ export default function OrdersPage() {
         </div>
 
         <div className="rounded-2xl border border-[#E5E9E4] bg-white p-5">
-          <p className="text-sm text-[#7B857D]">Montant confirmé et payé</p>
+          <p className="text-sm text-[#7B857D]">Montant confirmé ou payé</p>
           <p className="mt-3 text-xl font-semibold text-[#252B27]">
             {loading ? "—" : formatPrice(totalConfirmed)}
           </p>
@@ -481,6 +482,7 @@ export default function OrdersPage() {
           </div>
         )}
       </section>
+            {canManageOrders && <MessagesPanel />}
 
       <p className="text-xs leading-relaxed text-[#7B857D]">
         {cancelledCount} commande(s) annulée(s) et {paidCount} commande(s)
