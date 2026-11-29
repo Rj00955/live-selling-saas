@@ -9,21 +9,6 @@ const orderParamsSchema = z.object({
 });
 
 export const orderRoutes: FastifyPluginAsync = async (app) => {
-  // Ces routes sont réservées aux tests locaux tant que
-  // l'authentification des vendeurs n'est pas implémentée.
-  app.addHook("preHandler", async (_request, reply) => {
-    const enabled =
-      process.env.NODE_ENV !== "production" &&
-      process.env.ENABLE_DEV_ORDER_ROUTES === "true";
-
-    if (!enabled) {
-      return reply.code(403).send({
-        success: false,
-        message: "Routes de commandes désactivées.",
-      });
-    }
-  });
-
   // Consulter les commandes
   app.get("/orders", async () => {
     const orders = await prisma.order.findMany({
@@ -99,4 +84,4 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(200).send(result);
     }
   );
-};
+  };
