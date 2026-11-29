@@ -11,6 +11,7 @@ import { customerRoutes } from "./routes/customer-routes.js";
 import { registerAuth, authenticate } from "./auth/auth-guard.js";
 import { enforceAccess } from "./auth/access-policy.js";
 import { authRoutes } from "./routes/auth-routes.js";
+import { messageRoutes } from "./routes/message-routes.js";
 
 const app = Fastify({ logger: true });
 
@@ -52,6 +53,7 @@ await app.register(async (protectedApp) => {
   await protectedApp.register(orderRoutes);
   await protectedApp.register(customerRoutes);
   await protectedApp.register(statsRoutes);
+    await protectedApp.register(messageRoutes);
 });
 
 const port = Number(process.env.PORT ?? 4000);

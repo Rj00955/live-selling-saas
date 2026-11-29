@@ -3,6 +3,7 @@ import { prisma } from "../config/db.js";
 import type { InboundMessage } from "../messaging/inbound-messages.js";
 import { buildReplyAcknowledgementText } from "../messaging/order-message.js";
 import { messenger } from "./messenger-reply-service.js";
+import { recordMessage } from "../messaging/message-log.js";
 
 // Mémoire du processus : elle est perdue au redémarrage du backend.
 const handledMessageIds = new Set<string>();
@@ -68,6 +69,13 @@ export async function handleCustomerReply(
       },
       "SELLER ALERT: customer replied on Messenger",
     );
+        recordMessage({
+      kind: "SELLER_ALERT",
+      orderId: order.id,
+      customerName: customer.name,
+      text: inbound.text.slice(0, 200),
+      mode: messenger.mode,
+    });
 
     // Message d'attente : une seule fois par commande.
     if (acknowledgedOrderIds.has(order.id)) {
@@ -82,6 +90,13 @@ export async function handleCustomerReply(
     const result = await messenger.sendMessage(inbound.senderId, text);
 
     if (result.ok) {
+            recordMessage({
+        kind: "ACKNOWLEDGEMENT",
+        orderId: order.id,
+        customerName: customer.name,
+        text,
+        mode: messenger.mode,
+      });
       log.info(
         {
           orderId: order.id,

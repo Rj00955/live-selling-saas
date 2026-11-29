@@ -2,6 +2,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { prisma } from "../config/db.js";
 import { createMessengerClient } from "../messaging/messenger-client.js";
 import { buildOrderConfirmationText } from "../messaging/order-message.js";
+import { recordMessage } from "../messaging/message-log.js";
 
 
 // Créé au chargement : une configuration « live » incomplète arrête le démarrage.
@@ -47,6 +48,13 @@ export async function sendOrderConfirmation(
     const result = await messenger.sendPrivateReply(commentId, text);
 
     if (result.ok) {
+            recordMessage({
+        kind: "CONFIRMATION",
+        orderId,
+        customerName: order.customerName,
+        text,
+        mode: messenger.mode,
+      });
       log.info(
         {
           orderId,

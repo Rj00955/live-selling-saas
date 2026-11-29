@@ -1,0 +1,41 @@
+// Mémoire des messages Messenger envoyés ou reçus, pour l'affichage de démo.
+// Elle vit dans le processus : elle est perdue au redémarrage du backend.
+
+export type MessageKind = "CONFIRMATION" | "ACKNOWLEDGEMENT" | "SELLER_ALERT";
+
+export type MessageEntry = {
+  id: string;
+  at: string;
+  kind: MessageKind;
+  orderId: string;
+  customerName: string | null;
+  // Confirmation et accusé : texte envoyé au client.
+  // Alerte vendeur : texte écrit par le client.
+  text: string;
+  mode: "simulated" | "live";
+};
+
+const MAX_ENTRIES = 200;
+const entries: MessageEntry[] = [];
+let counter = 0;
+
+export function recordMessage(
+  entry: Omit<MessageEntry, "id" | "at">,
+): MessageEntry {
+  counter += 1;
+  const saved: MessageEntry = {
+    ...entry,
+    id: `msg-${counter}`,
+    at: new Date().toISOString(),
+  };
+
+  entries.push(saved);
+  if (entries.length > MAX_ENTRIES) entries.shift();
+
+  return saved;
+}
+
+// Du plus récent au plus ancien.
+export function listMessages(): MessageEntry[] {
+  return [...entries].reverse();
+}
