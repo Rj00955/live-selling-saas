@@ -3,8 +3,12 @@ import { prisma } from "../config/db.js";
 import { createMessengerClient } from "../messaging/messenger-client.js";
 import { buildOrderConfirmationText } from "../messaging/order-message.js";
 
+
 // Créé au chargement : une configuration « live » incomplète arrête le démarrage.
-const messenger = createMessengerClient();
+
+export const messenger = createMessengerClient();
+
+
 
 // Envoie la confirmation d'une commande. Ne lève jamais d'erreur : un échec
 // d'envoi ne doit pas empêcher la commande, il est seulement journalisé.

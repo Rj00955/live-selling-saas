@@ -52,3 +52,29 @@ export function buildOrderConfirmationText(data: OrderMessageData): string {
 
   return `${malagasy}\n\n${french}`;
 }
+
+export type ReplyAcknowledgementData = {
+  customerName: string | null;
+};
+
+// Message envoyé quand le client répond à la confirmation de commande.
+// Il ne contient aucune information de paiement : elle sera ajoutée plus tard.
+export function buildReplyAcknowledgementText(
+  data: ReplyAcknowledgementData,
+): string {
+  const name = data.customerName?.trim();
+
+  const malagasy = [
+    name ? `Misaotra ${name}!` : "Misaotra!",
+    "Voaray ny hafatrao.",
+    "Hifandray aminao tsy ho ela ny mpivarotra mba hamarana ny fandoavana sy ny fanaterana.",
+  ].join(" ");
+
+  const french = [
+    name ? `Merci ${name} !` : "Merci !",
+    "Nous avons bien reçu votre message.",
+    "Le vendeur vous contacte très bientôt pour finaliser le paiement et la livraison.",
+  ].join(" ");
+
+  return `${malagasy}\n\n${french}`;
+}

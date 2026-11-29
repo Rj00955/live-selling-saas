@@ -5,7 +5,8 @@ import { prisma } from "../config/db.js";
 import { classifyComment } from "../parsers/order-parser.js";
 import { createOrderFromComment } from "../services/order-service.js";
 import { sendOrderConfirmation } from "../services/messenger-reply-service.js";
-
+import { extractInboundMessages } from "../messaging/inbound-messages.js";
+import { handleCustomerReply } from "../services/messenger-conversation-service.js";
 export async function webhookRoutes(app: FastifyInstance) {
   app.addContentTypeParser(
     "application/json",
@@ -58,6 +59,12 @@ export async function webhookRoutes(app: FastifyInstance) {
 
       if (payload.object === "page" && Array.isArray(payload.entry)) {
         for (const entry of payload.entry) {
+
+          // Réponses des clients sur Messenger (champ `messaging`).
+          for (const inbound of extractInboundMessages(entry)) {
+            void handleCustomerReply(inbound, req.log);
+          }
+
           if (!Array.isArray(entry.changes)) continue;
 
           for (const change of entry.changes) {

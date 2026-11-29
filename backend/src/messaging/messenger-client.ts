@@ -12,6 +12,8 @@ export type SendResult =
 export interface MessengerClient {
   readonly mode: "simulated" | "live";
   sendPrivateReply(commentId: string, text: string): Promise<SendResult>;
+  // Message direct : possible seulement dans les 24 h qui suivent un message du client.
+  sendMessage(recipientId: string, text: string): Promise<SendResult>;
 }
 
 export class SimulatedMessengerClient implements MessengerClient {
@@ -19,6 +21,10 @@ export class SimulatedMessengerClient implements MessengerClient {
 
   async sendPrivateReply(commentId: string): Promise<SendResult> {
     return { ok: true, messageId: `simulated:${commentId}` };
+  }
+
+  async sendMessage(recipientId: string): Promise<SendResult> {
+    return { ok: true, messageId: `simulated:${recipientId}` };
   }
 }
 
@@ -32,17 +38,28 @@ export class GraphMessengerClient implements MessengerClient {
   ) {}
 
   async sendPrivateReply(commentId: string, text: string): Promise<SendResult> {
+    return this.post({
+      recipient: { comment_id: commentId },
+      message: { text },
+    });
+  }
+
+  async sendMessage(recipientId: string, text: string): Promise<SendResult> {
+    return this.post({
+      recipient: { id: recipientId },
+      messaging_type: "RESPONSE",
+      message: { text },
+    });
+  }
+
+  private async post(body: Record<string, unknown>): Promise<SendResult> {
     const url = `https://graph.facebook.com/${this.apiVersion}/${this.pageId}/messages`;
 
     try {
       const response = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          recipient: { comment_id: commentId },
-          message: { text },
-          access_token: this.accessToken,
-        }),
+        body: JSON.stringify({ ...body, access_token: this.accessToken }),
         signal: AbortSignal.timeout(10_000),
       });
 
