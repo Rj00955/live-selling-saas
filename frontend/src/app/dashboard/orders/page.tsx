@@ -1,6 +1,7 @@
 
 "use client";
 import { apiFetch } from "../../../lib/api";
+import { useAuth } from "../../../components/auth-provider";
 import { useCallback, useEffect, useState } from "react";
 
 const API_URL =
@@ -42,6 +43,10 @@ export default function OrdersPage() {
   const [success, setSuccess] = useState("");
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [filter, setFilter] = useState("ALL");
+  
+    const { user } = useAuth();
+  const canManageOrders =
+    user.role === "ADMIN" || user.role === "SELLER";
 
   const fetchOrders = useCallback(async () => {
     try {
@@ -132,9 +137,17 @@ export default function OrdersPage() {
 
       const data = await response.json();
 
+            if (response.status === 403) {
+        throw new Error(
+          `Votre rôle ne permet pas de ${actionLabel} une commande.`
+        );
+      }
+
       if (!response.ok || data.success === false) {
         throw new Error(
-          data.message ?? `Impossible de ${actionLabel} la commande.`
+          data.message ??
+            data.error ??
+            `Impossible de ${actionLabel} la commande.`
         );
       }
 
@@ -352,17 +365,17 @@ export default function OrdersPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[950px] text-left">
+            <table className="w-full text-left">
               <thead className="bg-[#F8F9F7] text-xs uppercase tracking-wide text-[#7B857D]">
                 <tr>
-                  <th className="px-6 py-4 font-medium">Commande</th>
-                  <th className="px-6 py-4 font-medium">Client</th>
-                  <th className="px-6 py-4 font-medium">Produit</th>
-                  <th className="px-6 py-4 font-medium">Quantité</th>
-                  <th className="px-6 py-4 font-medium">Montant</th>
-                  <th className="px-6 py-4 font-medium">Date</th>
-                  <th className="px-6 py-4 font-medium">Statut</th>
-                  <th className="px-6 py-4 text-right font-medium">
+                  <th className="px-4 py-3 font-medium">Commande</th>
+                  <th className="px-4 py-3 font-medium">Client</th>
+                  <th className="px-4 py-3 font-medium">Produit</th>
+                  <th className="px-4 py-3 font-medium">Quantité</th>
+                  <th className="px-4 py-3 font-medium">Montant</th>
+                  <th className="px-4 py-3 font-medium">Date</th>
+                  <th className="px-4 py-3 font-medium">Statut</th>
+                  <th className="px-4 py-3 text-right font-medium">
                     Actions
                   </th>
                 </tr>
@@ -383,13 +396,13 @@ export default function OrdersPage() {
                       key={order.id}
                       className="transition hover:bg-[#FAFBF9]"
                     >
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-3">
                         <p className="font-medium text-[#252B27]">
                           #{order.id.slice(0, 8)}
                         </p>
                       </td>
 
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-3">
                         <p className="text-sm font-medium text-[#252B27]">
                           {order.customerName || "Client Facebook"}
                         </p>
@@ -398,7 +411,7 @@ export default function OrdersPage() {
                         </p>
                       </td>
 
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-3">
                         <p className="text-sm font-medium text-[#252B27]">
                           {order.product?.name ?? "Produit inconnu"}
                         </p>
@@ -407,19 +420,19 @@ export default function OrdersPage() {
                         </p>
                       </td>
 
-                      <td className="px-6 py-4 text-sm text-[#252B27]">
+                      <td className="px-4 py-3 text-sm text-[#252B27]">
                         {order.quantity}
                       </td>
 
-                      <td className="px-6 py-4 text-sm font-medium text-[#252B27]">
+                      <td className="px-4 py-3 text-sm font-medium text-[#252B27]">
                         {formatPrice(amount)}
                       </td>
 
-                      <td className="px-6 py-4 text-xs text-[#7B857D]">
+                      <td className="px-4 py-3 text-xs text-[#7B857D]">
                         {formatDate(order.createdAt)}
                       </td>
 
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-3">
                         <span
                           className={`rounded-full px-3 py-1 text-xs font-medium ${status.className}`}
                         >
@@ -427,9 +440,9 @@ export default function OrdersPage() {
                         </span>
                       </td>
 
-                      <td className="px-6 py-4">
-                        {pending ? (
-                          <div className="flex justify-end gap-2">
+                      <td className="px-4 py-3">
+                                                {pending && canManageOrders ? (
+                          <div className="flex flex-wrap justify-end gap-2">
                             <button
                               type="button"
                               onClick={() =>
@@ -456,7 +469,7 @@ export default function OrdersPage() {
                           </div>
                         ) : (
                           <div className="text-right text-xs text-[#7B857D]">
-                            Aucune action
+                                                        {pending ? "Lecture seule" : "Aucune action"}
                           </div>
                         )}
                       </td>
