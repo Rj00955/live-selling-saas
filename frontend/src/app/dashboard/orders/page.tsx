@@ -1,9 +1,12 @@
-
 "use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Check, ClipboardList, RefreshCw, X } from "lucide-react";
 import { apiFetch } from "../../../lib/api";
 import { useAuth } from "../../../components/auth-provider";
-import { useCallback, useEffect, useState } from "react";
 import { MessagesPanel } from "../../../components/messages-panel";
+import { Alert } from "../../../components/alert";
+import { ConfirmDialog } from "../../../components/confirm-dialog";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
@@ -29,6 +32,8 @@ interface OrdersResponse {
   message?: string;
 }
 
+type OrderAction = "confirm" | "cancel";
+
 const filters = [
   { value: "ALL", label: "Toutes" },
   { value: "PENDING", label: "En attente" },
@@ -38,16 +43,20 @@ const filters = [
 ];
 
 export default function OrdersPage() {
+  const { user } = useAuth();
+  const canManageOrders =
+    user.role === "ADMIN" || user.role === "SELLER";
+
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [filter, setFilter] = useState("ALL");
-  
-    const { user } = useAuth();
-  const canManageOrders =
-    user.role === "ADMIN" || user.role === "SELLER";
+  const [pendingAction, setPendingAction] = useState<{
+    order: Order;
+    action: OrderAction;
+  } | null>(null);
 
   const fetchOrders = useCallback(async () => {
     try {
@@ -71,60 +80,48 @@ export default function OrdersPage() {
     }
   }, []);
 
- useEffect(() => {
-  let cancelled = false;
+  useEffect(() => {
+    let cancelled = false;
 
-  async function loadOrders() {
-    try {
-      const response = await apiFetch(`${API_URL}/orders`);
-      const data: OrdersResponse = await response.json();
+    async function loadOrders() {
+      try {
+        const response = await apiFetch(`${API_URL}/orders`);
+        const data: OrdersResponse = await response.json();
 
-      if (!response.ok) {
-        throw new Error(
-          data.message ?? "Impossible de charger les commandes."
-        );
-      }
+        if (!response.ok) {
+          throw new Error(
+            data.message ?? "Impossible de charger les commandes."
+          );
+        }
 
-      if (!cancelled) {
-        setOrders(data.orders ?? []);
-        setError("");
-      }
-    } catch (err) {
-      if (!cancelled) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Une erreur est survenue."
-        );
-      }
-    } finally {
-      if (!cancelled) {
-        setLoading(false);
+        if (!cancelled) {
+          setOrders(data.orders ?? []);
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Une erreur est survenue."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     }
-  }
 
-  void loadOrders();
+    void loadOrders();
 
-  return () => {
-    cancelled = true;
-  };
-}, []);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  const updateOrder = async (
-    order: Order,
-    action: "confirm" | "cancel"
-  ) => {
-    const actionLabel =
-      action === "confirm" ? "confirmer" : "annuler";
-
-    if (
-      !window.confirm(
-        `Veux-tu vraiment ${actionLabel} cette commande ?`
-      )
-    ) {
-      return;
-    }
+  const updateOrder = async (order: Order, action: OrderAction) => {
+    const actionLabel = action === "confirm" ? "confirmer" : "annuler";
 
     setProcessingId(order.id);
     setError("");
@@ -138,7 +135,7 @@ export default function OrdersPage() {
 
       const data = await response.json();
 
-            if (response.status === 403) {
+      if (response.status === 403) {
         throw new Error(
           `Votre rôle ne permet pas de ${actionLabel} une commande.`
         );
@@ -166,6 +163,16 @@ export default function OrdersPage() {
     } finally {
       setProcessingId(null);
     }
+  };
+
+  const closeDialog = useCallback(() => setPendingAction(null), []);
+
+  const runPendingAction = async () => {
+    if (!pendingAction) return;
+
+    const { order, action } = pendingAction;
+    setPendingAction(null);
+    await updateOrder(order, action);
   };
 
   const formatPrice = (price: number) =>
@@ -252,6 +259,18 @@ export default function OrdersPage() {
       0
     );
 
+  const isCancelDialog = pendingAction?.action === "cancel";
+
+  const dialogMessage = pendingAction
+    ? `Commande #${pendingAction.order.id.slice(0, 8)} de ${
+        pendingAction.order.customerName || "Client Facebook"
+      }.${
+        isCancelDialog
+          ? " Le stock réservé sera restauré si nécessaire."
+          : ""
+      }`
+    : "";
+
   return (
     <div className="space-y-7">
       {/* En-tête */}
@@ -270,23 +289,27 @@ export default function OrdersPage() {
           type="button"
           onClick={() => void fetchOrders()}
           disabled={loading}
-          className="rounded-xl border border-[#E5E9E4] bg-white px-5 py-3 text-sm font-medium text-[#405C49] transition hover:bg-[#F5F6F4] disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-xl border border-[#E5E9E4] bg-white px-5 py-3 text-sm font-medium text-[#405C49] transition hover:bg-[#F5F6F4] disabled:opacity-50"
         >
-          ↻ Actualiser
+          <RefreshCw
+            aria-hidden
+            className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+          />
+          Actualiser
         </button>
       </div>
 
       {/* Messages */}
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <Alert variant="error" onClose={() => setError("")}>
           {error}
-        </div>
+        </Alert>
       )}
 
       {success && (
-        <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+        <Alert variant="success" onClose={() => setSuccess("")}>
           {success}
-        </div>
+        </Alert>
       )}
 
       {/* Statistiques */}
@@ -356,7 +379,10 @@ export default function OrdersPage() {
           </div>
         ) : filteredOrders.length === 0 ? (
           <div className="p-12 text-center">
-            <div className="text-3xl text-[#7B857D]">▤</div>
+            <ClipboardList
+              aria-hidden
+              className="mx-auto h-10 w-10 text-[#7B857D]"
+            />
             <p className="mt-3 font-medium text-[#252B27]">
               Aucune commande trouvée
             </p>
@@ -442,16 +468,20 @@ export default function OrdersPage() {
                       </td>
 
                       <td className="px-4 py-3">
-                                                {pending && canManageOrders ? (
+                        {pending && canManageOrders ? (
                           <div className="flex flex-wrap justify-end gap-2">
                             <button
                               type="button"
                               onClick={() =>
-                                void updateOrder(order, "confirm")
+                                setPendingAction({
+                                  order,
+                                  action: "confirm",
+                                })
                               }
                               disabled={processingId === order.id}
-                              className="rounded-lg bg-[#405C49] px-3 py-2 text-xs font-medium text-white hover:bg-[#314938] disabled:opacity-50"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#405C49] px-3 py-2 text-xs font-medium text-white transition hover:bg-[#314938] disabled:opacity-50"
                             >
+                              <Check aria-hidden className="h-3.5 w-3.5" />
                               {processingId === order.id
                                 ? "..."
                                 : "Confirmer"}
@@ -460,17 +490,21 @@ export default function OrdersPage() {
                             <button
                               type="button"
                               onClick={() =>
-                                void updateOrder(order, "cancel")
+                                setPendingAction({
+                                  order,
+                                  action: "cancel",
+                                })
                               }
                               disabled={processingId === order.id}
-                              className="rounded-lg border border-red-100 px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-red-100 px-3 py-2 text-xs font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50"
                             >
+                              <X aria-hidden className="h-3.5 w-3.5" />
                               Annuler
                             </button>
                           </div>
                         ) : (
                           <div className="text-right text-xs text-[#7B857D]">
-                                                        {pending ? "Lecture seule" : "Aucune action"}
+                            {pending ? "Lecture seule" : "Aucune action"}
                           </div>
                         )}
                       </td>
@@ -482,13 +516,30 @@ export default function OrdersPage() {
           </div>
         )}
       </section>
-            {canManageOrders && <MessagesPanel />}
+
+      {canManageOrders && <MessagesPanel />}
 
       <p className="text-xs leading-relaxed text-[#7B857D]">
         {cancelledCount} commande(s) annulée(s) et {paidCount} commande(s)
         payée(s). La confirmation et l&apos;annulation sont réservées aux
         commandes en attente.
       </p>
+
+      <ConfirmDialog
+        open={pendingAction !== null}
+        variant={isCancelDialog ? "danger" : "default"}
+        title={
+          isCancelDialog
+            ? "Annuler cette commande ?"
+            : "Confirmer cette commande ?"
+        }
+        message={dialogMessage}
+        confirmLabel={
+          isCancelDialog ? "Annuler la commande" : "Confirmer la commande"
+        }
+        onConfirm={() => void runPendingAction()}
+        onCancel={closeDialog}
+      />
     </div>
   );
 }
