@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { API_URL, apiFetch } from "../lib/api";
 import { useAuth } from "./auth-provider";
+import { ShoppingCart, Users, Wallet } from "lucide-react";
+import { Alert } from "./alert";
 
 interface Metric {
   total: number;
@@ -98,28 +100,25 @@ function AdminStatsCards() {
     };
   }, []);
 
-  const cards = stats
+    const cards = stats
     ? [
         {
           label: "Commandes",
           value: numberFormat.format(stats.orders.total),
           metric: stats.orders,
-          icon: "🛒",
-          tile: "bg-purple-100",
+          Icon: ShoppingCart,
         },
         {
           label: "Clients",
           value: numberFormat.format(stats.customers.total),
           metric: stats.customers,
-          icon: "👥",
-          tile: "bg-blue-100",
+          Icon: Users,
         },
         {
           label: "Revenus",
           value: `${numberFormat.format(stats.revenue.total)} Ar`,
           metric: stats.revenue,
-          icon: "💰",
-          tile: "bg-emerald-100",
+          Icon: Wallet,
         },
       ]
     : [];
@@ -131,9 +130,7 @@ function AdminStatsCards() {
       </h3>
 
       {error ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
+               <Alert variant="error">{error}</Alert>
       ) : loading ? (
         <div className="rounded-2xl border border-[#E5E9E4] bg-white p-5 text-sm text-[#7B857D]">
           Chargement des statistiques...
@@ -147,10 +144,8 @@ function AdminStatsCards() {
                 className="rounded-2xl border border-[#E5E9E4] bg-white p-5 shadow-sm"
               >
                 <div className="flex items-center gap-4">
-                  <span
-                    className={`flex h-12 w-12 items-center justify-center rounded-xl text-xl ${card.tile}`}
-                  >
-                    {card.icon}
+                                    <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#DCE9DF] text-[#405C49]">
+                    <card.Icon aria-hidden className="h-6 w-6" />
                   </span>
                   <div>
                     <p className="text-sm text-[#7B857D]">{card.label}</p>

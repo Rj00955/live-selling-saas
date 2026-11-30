@@ -3,6 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { login } from "../../lib/api";
+import { LogIn } from "lucide-react";
+import { Alert } from "../../components/alert";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -72,17 +74,18 @@ export default function LoginPage() {
           className="mb-4 w-full rounded-lg border border-[#D5DBD4] px-3 py-2 text-sm outline-none focus:border-[#405C49]"
         />
 
-        {error && (
-          <p role="alert" className="mb-4 text-sm text-red-600">
-            {error}
-          </p>
+               {error && (
+          <div className="mb-4">
+            <Alert variant="error">{error}</Alert>
+          </div>
         )}
 
         <button
           type="submit"
           disabled={submitting}
-          className="w-full rounded-lg bg-[#405C49] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#33493a] disabled:opacity-60"
+          className="w-full rounded-lg bg-[#405C49] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#33493a] disabled:opacity-60 inline-flex items-center justify-center gap-2"
         >
+           <LogIn aria-hidden className="h-4 w-4" />
           {submitting ? "Connexion…" : "Se connecter"}
         </button>
       </form>
