@@ -10,6 +10,7 @@ import {
   Menu,
   Package,
   Settings,
+  UserCog,
   Users,
   Video,
   X,
@@ -21,6 +22,7 @@ type NavItem = {
   label: string;
   href: string;
   icon: LucideIcon;
+  adminOnly?: boolean;
 };
 
 const navItems: NavItem[] = [
@@ -29,6 +31,7 @@ const navItems: NavItem[] = [
   { label: "Commandes", href: "/dashboard/orders", icon: ClipboardList },
   { label: "Produits & Stock", href: "/dashboard/products", icon: Package },
   { label: "Clients", href: "/dashboard/customers", icon: Users },
+  { label: "Équipe", href: "/dashboard/team", icon: UserCog, adminOnly: true },
   { label: "Paramètres", href: "/dashboard/settings", icon: Settings },
 ];
 
@@ -38,6 +41,7 @@ const pageTitles: Record<string, string> = {
   "/dashboard/orders": "Commandes",
   "/dashboard/products": "Produits & Stock",
   "/dashboard/customers": "Clients",
+  "/dashboard/team": "Équipe",
   "/dashboard/settings": "Paramètres",
 };
 
@@ -54,6 +58,11 @@ function Sidebar({
   pathname: string;
   onNavigate?: () => void;
 }) {
+  const { user } = useAuth();
+  const visibleItems = navItems.filter(
+    (item) => !item.adminOnly || user.role === "ADMIN",
+  );
+
   return (
     <aside className="flex h-full w-62.5 shrink-0 flex-col bg-[#202923] text-white">
       <div className="flex h-20.5 items-center gap-3 border-b border-white/10 px-6">
@@ -73,7 +82,7 @@ function Sidebar({
         </p>
 
         <nav className="space-y-1.5">
-          {navItems.map((item) => {
+          {visibleItems.map((item) => {
             const ItemIcon = item.icon;
             const active =
               item.href === "/dashboard"
