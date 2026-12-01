@@ -37,10 +37,12 @@ export async function login(
   });
 
   if (!response.ok) {
-    throw new Error(
+        throw new Error(
       response.status === 401
         ? "E-mail ou mot de passe incorrect"
-        : "Connexion impossible pour le moment",
+        : response.status === 429
+          ? "Trop de tentatives. Réessayez dans une minute."
+          : "Connexion impossible pour le moment",
     );
   }
 

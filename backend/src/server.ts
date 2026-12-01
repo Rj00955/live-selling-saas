@@ -12,6 +12,7 @@ import { registerAuth, authenticate } from "./auth/auth-guard.js";
 import { enforceAccess } from "./auth/access-policy.js";
 import { authRoutes } from "./routes/auth-routes.js";
 import { messageRoutes } from "./routes/message-routes.js";
+import rateLimit from "@fastify/rate-limit";
 
 const app = Fastify({ logger: true });
 
@@ -32,6 +33,8 @@ await app.register(cors, {
 
 // Cookies + JWT (doit être enregistré avant les routes)
 await registerAuth(app);
+// Limitation des tentatives : activée seulement sur les routes qui la demandent
+await app.register(rateLimit, { global: false });
 
 app.get("/health", async () => ({ status: "ok" }));
 
