@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../config/db.js";
 import { AUTH_COOKIE, authenticate } from "../auth/auth-guard.js";
 import { hashPassword, verifyPassword } from "../auth/password.js";
+import { recordAudit } from "../monitoring/audit.js";
 
 const SESSION_SECONDS = 8 * 60 * 60;
 
@@ -36,8 +37,19 @@ export async function authRoutes(app: FastifyInstance) {
     );
 
     if (!user || !passwordOk || !user.isActive) {
+      await recordAudit({
+        action: "LOGIN_FAILED",
+        actorEmail: email,
+        details: user && passwordOk ? "compte désactivé" : "identifiants incorrects",
+      });
       return reply.code(401).send({ error: "Identifiants incorrects" });
     }
+
+    await recordAudit({
+      action: "LOGIN_SUCCESS",
+      actorId: user.id,
+      actorEmail: user.email,
+    });
 
     const token = app.jwt.sign(
       { sub: user.id },

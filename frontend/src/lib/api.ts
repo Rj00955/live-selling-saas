@@ -29,12 +29,17 @@ export async function login(
   email: string,
   password: string,
 ): Promise<AuthUser> {
-  const response = await fetch(`${API_URL}/auth/login`, {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
-  });
+    let response: Response;
+  try {
+    response = await fetch(`${API_URL}/auth/login`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+  } catch {
+    throw new Error("Serveur injoignable. Réessayez dans un instant.");
+  }
 
   if (!response.ok) {
         throw new Error(

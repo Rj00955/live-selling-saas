@@ -4,6 +4,7 @@ import { Suspense, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Activity,
   ClipboardList,
   LayoutDashboard,
   LogOut,
@@ -32,6 +33,7 @@ const navItems: NavItem[] = [
   { label: "Produits & Stock", href: "/dashboard/products", icon: Package },
   { label: "Clients", href: "/dashboard/customers", icon: Users },
   { label: "Équipe", href: "/dashboard/team", icon: UserCog, adminOnly: true },
+  { label: "Supervision", href: "/dashboard/supervision", icon: Activity, adminOnly: true },
   { label: "Paramètres", href: "/dashboard/settings", icon: Settings },
 ];
 
@@ -42,6 +44,7 @@ const pageTitles: Record<string, string> = {
   "/dashboard/products": "Produits & Stock",
   "/dashboard/customers": "Clients",
   "/dashboard/team": "Équipe",
+  "/dashboard/supervision": "Supervision",
   "/dashboard/settings": "Paramètres",
 };
 

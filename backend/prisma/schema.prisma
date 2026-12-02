@@ -180,3 +180,17 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
+
+// Journal d'audit : qui a fait quoi, et quand (page Supervision).
+model AuditLog {
+  id         String   @id @default(cuid())
+  createdAt  DateTime @default(now())
+  action     String
+  actorId    String?
+  actorEmail String?
+  target     String?
+  details    String?
+
+  @@index([createdAt])
+  @@index([action, createdAt])
+}

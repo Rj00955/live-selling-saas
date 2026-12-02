@@ -3,6 +3,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { prisma } from "../config/db.js";
 import { confirmOrder, cancelOrder } from "../services/order-service.js";
+import { auditAs } from "../monitoring/audit.js";
 
 const orderParamsSchema = z.object({
   id: z.string().min(1, "Identifiant de commande invalide."),
@@ -55,6 +56,8 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(statusCode).send(result);
       }
 
+      await auditAs(request, "ORDER_CONFIRMED", parsed.data.id);
+
       return reply.code(200).send(result);
     }
   );
@@ -80,6 +83,8 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
 
         return reply.code(statusCode).send(result);
       }
+
+      await auditAs(request, "ORDER_CANCELLED", parsed.data.id);
 
       return reply.code(200).send(result);
     }

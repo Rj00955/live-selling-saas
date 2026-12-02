@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { prisma } from "../config/db.js";
 import { hashPassword } from "../auth/password.js";
+import { auditAs } from "../monitoring/audit.js";
 
 // Champs renvoyés par l'API : jamais le hash du mot de passe.
 const publicFields = {
@@ -57,6 +58,7 @@ export async function userRoutes(app: FastifyInstance) {
         data: { ...data, passwordHash: await hashPassword(password) },
         select: publicFields,
       });
+      await auditAs(request, "USER_CREATED", user.email, `rôle ${user.role}`);
       return reply.code(201).send({ user });
     } catch (error) {
       if (hasPrismaCode(error, "P2002")) {
@@ -85,6 +87,15 @@ export async function userRoutes(app: FastifyInstance) {
         data: parsed.data,
         select: publicFields,
       });
+      const changes = [
+        parsed.data.role !== undefined ? `rôle ${parsed.data.role}` : null,
+        parsed.data.isActive !== undefined
+          ? parsed.data.isActive
+            ? "compte réactivé"
+            : "compte désactivé"
+          : null,
+      ].filter(Boolean);
+      await auditAs(request, "USER_UPDATED", user.email, changes.join(", "));
       return { user };
     } catch (error) {
       if (hasPrismaCode(error, "P2025")) {

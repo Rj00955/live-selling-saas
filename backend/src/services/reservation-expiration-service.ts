@@ -1,6 +1,8 @@
 
 import { prisma } from "../config/db.js";
 import { reserveNextWaitlistEntryTx } from "./waitlist-service.js";
+import { recordAudit } from "../monitoring/audit.js";
+import { expirationJob } from "../monitoring/metrics.js";
 export async function expireReservations() {
   const now = new Date();
 
@@ -129,6 +131,8 @@ export function startReservationExpirationJob() {
     if (isRunning) return;
 
     isRunning = true;
+    expirationJob.running = true;
+    const startedAt = Date.now();
 
     try {
       console.log("[EXPIRATION] Vérification des réservations...");
@@ -139,14 +143,27 @@ export function startReservationExpirationJob() {
         `[EXPIRATION] Vérification terminée. ${count} réservation(s) expirée(s).`,
       );
 
+      expirationJob.lastExpiredCount = count;
+      expirationJob.lastError = null;
+
       if (count > 0) {
         console.log(
           `${count} réservation(s) expirée(s) automatiquement.`,
         );
+        await recordAudit({
+          action: "RESERVATIONS_EXPIRED",
+          actorEmail: "système",
+          details: `${count} réservation(s) expirée(s)`,
+        });
       }
     } catch (error) {
       console.error("Erreur du service d'expiration :", error);
+      expirationJob.lastError =
+        error instanceof Error ? error.message : "Erreur inconnue";
     } finally {
+      expirationJob.lastRunAt = new Date();
+      expirationJob.lastDurationMs = Date.now() - startedAt;
+      expirationJob.running = false;
       isRunning = false;
     }
   };
