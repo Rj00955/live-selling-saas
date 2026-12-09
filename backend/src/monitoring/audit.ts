@@ -4,6 +4,7 @@ import { prisma } from "../config/db.js";
 export type AuditAction =
   | "LOGIN_SUCCESS"
   | "LOGIN_FAILED"
+  | "PASSWORD_CHANGED"
   | "USER_CREATED"
   | "USER_UPDATED"
   | "ORDER_CONFIRMED"

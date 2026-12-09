@@ -15,6 +15,7 @@ import { messageRoutes } from "./routes/message-routes.js";
 import rateLimit from "@fastify/rate-limit";
 import { userRoutes } from "./routes/user-routes.js";
 import { supervisionRoutes } from "./routes/supervision-routes.js";
+import { settingsRoutes } from "./routes/settings-routes.js";
 import { registerMetrics } from "./monitoring/metrics.js";
 
 const app = Fastify({ logger: true });
@@ -65,6 +66,7 @@ await app.register(async (protectedApp) => {
   await protectedApp.register(messageRoutes);
   await protectedApp.register(userRoutes);
   await protectedApp.register(supervisionRoutes);
+  await protectedApp.register(settingsRoutes);
 });
 
 const port = Number(process.env.PORT ?? 4000);

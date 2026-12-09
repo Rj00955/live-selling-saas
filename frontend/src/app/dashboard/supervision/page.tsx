@@ -51,6 +51,7 @@ const REFRESH_MS = 15_000;
 const actionLabels: Record<string, string> = {
   LOGIN_SUCCESS: "Connexion réussie",
   LOGIN_FAILED: "Connexion échouée",
+  PASSWORD_CHANGED: "Mot de passe modifié",
   USER_CREATED: "Membre ajouté",
   USER_UPDATED: "Membre modifié",
   ORDER_CONFIRMED: "Commande confirmée",

@@ -25,6 +25,9 @@ const POLICY: Record<string, Record<string, UserRole[]>> = {
     messages: {
     GET: ["ADMIN", "SELLER"],
   },
+  settings: {
+    GET: ALL,
+  },
 };
 
 // À utiliser après `authenticate`, dans le contexte des routes protégées.

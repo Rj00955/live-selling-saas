@@ -1,158 +1,224 @@
-
 "use client";
+
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { API_URL, apiFetch } from "../../../lib/api";
+import { useAuth } from "../../../components/auth-provider";
+import { Alert } from "../../../components/alert";
 
 const appVersion = "1.0";
 
+type SettingsData = {
+  shop: { name: string };
+  integration: {
+    messengerMode: "simulated" | "live";
+    webhookConfigured: boolean;
+    pageConfigured: boolean;
+  };
+  application: { environment: string; database: string | null };
+};
+
+const roleLabels = {
+  ADMIN: "Administrateur",
+  SELLER: "Vendeur",
+  STOCK_MANAGER: "Gestionnaire de stock",
+} as const;
+
+const roleRights = {
+  ADMIN:
+    "Accès complet : produits, commandes, clients, équipe et supervision.",
+  SELLER:
+    "Consultation des produits et des clients, gestion des commandes (confirmer ou annuler) et messages Messenger.",
+  STOCK_MANAGER:
+    "Création et modification des produits, consultation des commandes.",
+} as const;
+
+function Section({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+  return (
+    <section className="overflow-hidden rounded-2xl border border-[#E5E9E4] bg-white">
+      <div className="border-b border-[#E5E9E4] px-6 py-5">
+        <h3 className="font-semibold text-[#252B27]">{title}</h3>
+        <p className="mt-1 text-sm text-[#7B857D]">{subtitle}</p>
+      </div>
+      <div className="p-6">{children}</div>
+    </section>
+  );
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1 border-b border-[#E5E9E4] py-3 first:pt-0 last:border-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <p className="text-sm font-medium text-[#252B27]">{label}</p>
+      <div className="text-sm text-[#7B857D]">{children}</div>
+    </div>
+  );
+}
+
+function Badge({ ok, yes, no }: { ok: boolean; yes: string; no: string }) {
+  return (
+    <span
+      className={`rounded-full px-3 py-1 text-xs font-medium ${
+        ok ? "bg-green-50 text-green-800" : "bg-[#F0F3EF] text-[#526456]"
+      }`}
+    >
+      {ok ? yes : no}
+    </span>
+  );
+}
+
+const fieldClass =
+  "w-full rounded-lg border border-[#D5DBD4] bg-white px-3 py-2 text-sm outline-none focus:border-[#405C49]";
+
 export default function SettingsPage() {
+  const { user } = useAuth();
+  const [settings, setSettings] = useState<SettingsData | null>(null);
+  const [loadError, setLoadError] = useState("");
+
+  const [form, setForm] = useState({ current: "", next: "", confirm: "" });
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    apiFetch(`${API_URL}/settings`, { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error();
+        const data = (await response.json()) as SettingsData;
+        if (!cancelled) setSettings(data);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError("Impossible de charger les informations de la plateforme.");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function changePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (form.next !== form.confirm) {
+      setError("La confirmation ne correspond pas au nouveau mot de passe.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const response = await apiFetch(`${API_URL}/auth/password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword: form.current, newPassword: form.next }),
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (response.status === 429) {
+        setError("Trop de tentatives. Réessayez dans une minute.");
+      } else if (!response.ok) {
+        setError(data.error ?? "Impossible de modifier le mot de passe.");
+      } else {
+        setForm({ current: "", next: "", confirm: "" });
+        setSuccess("Votre mot de passe a été modifié.");
+      }
+    } catch {
+      setError("Serveur injoignable. Réessayez dans un instant.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const integration = settings?.integration;
+
   return (
     <div className="space-y-7">
-      {/* Introduction */}
       <div>
         <p className="text-sm text-[#7B857D]">Configuration</p>
-        <h2 className="mt-1 text-2xl font-semibold text-[#252B27]">
-          Paramètres
-        </h2>
+        <h2 className="mt-1 text-2xl font-semibold text-[#252B27]">Paramètres</h2>
         <p className="mt-2 text-sm text-[#7B857D]">
-          Consulte les informations générales de ta plateforme Tiako Live.
+          Votre compte et l&apos;état de la plateforme Tiako Live.
         </p>
       </div>
 
-      {/* Informations de la boutique */}
-      <section className="overflow-hidden rounded-2xl border border-[#E5E9E4] bg-white">
-        <div className="border-b border-[#E5E9E4] px-6 py-5">
-          <h3 className="font-semibold text-[#252B27]">
-            Informations de la boutique
-          </h3>
-          <p className="mt-1 text-sm text-[#7B857D]">
-            Informations générales de ton espace vendeur.
-          </p>
+      <Section title="Mon profil" subtitle="Les informations de votre compte.">
+        <Row label="Nom">{user.name}</Row>
+        <Row label="Adresse e-mail">{user.email}</Row>
+        <Row label="Rôle">
+          <span className="rounded-lg bg-[#F0F3EF] px-3 py-1.5 text-xs font-medium text-[#405C49]">
+            {roleLabels[user.role]}
+          </span>
+        </Row>
+        <div className="mt-4 rounded-xl border border-[#E5E9E4] bg-[#F8F9F7] p-4">
+          <p className="text-sm font-medium text-[#405C49]">Vos droits d&apos;accès</p>
+          <p className="mt-2 text-xs leading-6 text-[#7B857D]">{roleRights[user.role]}</p>
         </div>
+      </Section>
 
-        <div className="space-y-5 p-6">
-          <div>
-            <p className="text-xs font-medium text-[#7B857D]">
-              Nom de la boutique
-            </p>
-            <p className="mt-2 text-sm font-semibold text-[#252B27]">
-              Tiako dia Tiako
-            </p>
-          </div>
+      <Section title="Changer mon mot de passe" subtitle="Minimum 10 caractères. Choisissez-en un que vous n'utilisez pas ailleurs.">
+        <form onSubmit={changePassword} className="max-w-md space-y-3">
+          {error && <Alert variant="error" onClose={() => setError("")}>{error}</Alert>}
+          {success && <Alert variant="success" onClose={() => setSuccess("")}>{success}</Alert>}
 
-          <div className="border-t border-[#E5E9E4]" />
+          <input type="password" aria-label="Mot de passe actuel" placeholder="Mot de passe actuel"
+            autoComplete="current-password" required maxLength={200}
+            value={form.current} onChange={(e) => setForm({ ...form, current: e.target.value })} className={fieldClass} />
+          <input type="password" aria-label="Nouveau mot de passe" placeholder="Nouveau mot de passe"
+            autoComplete="new-password" required minLength={10} maxLength={200}
+            value={form.next} onChange={(e) => setForm({ ...form, next: e.target.value })} className={fieldClass} />
+          <input type="password" aria-label="Confirmer le nouveau mot de passe" placeholder="Confirmer le nouveau mot de passe"
+            autoComplete="new-password" required minLength={10} maxLength={200}
+            value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} className={fieldClass} />
 
-          <div>
-            <p className="text-xs font-medium text-[#7B857D]">
-              Nom de la plateforme
-            </p>
-            <p className="mt-2 text-sm font-semibold text-[#252B27]">
-              Tiako Live
-            </p>
-          </div>
-        </div>
-      </section>
+          <button type="submit" disabled={submitting}
+            className="rounded-lg bg-[#405C49] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#33493a] disabled:opacity-60">
+            {submitting ? "Modification…" : "Modifier le mot de passe"}
+          </button>
+        </form>
+      </Section>
 
-      {/* Intégration Facebook */}
-      <section className="overflow-hidden rounded-2xl border border-[#E5E9E4] bg-white">
-        <div className="border-b border-[#E5E9E4] px-6 py-5">
-          <h3 className="font-semibold text-[#252B27]">
-            Intégration Facebook
-          </h3>
-          <p className="mt-1 text-sm text-[#7B857D]">
-            Informations sur la connexion avec Facebook.
-          </p>
-        </div>
+      <Section title="Boutique" subtitle="Informations générales de votre espace vendeur.">
+        <Row label="Nom de la boutique">{settings?.shop.name ?? "…"}</Row>
+        <Row label="Nom de la plateforme">Tiako Live</Row>
+      </Section>
 
-        <div className="space-y-5 p-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm font-medium text-[#252B27]">
-                Application Meta
-              </p>
-              <p className="mt-1 text-xs text-[#7B857D]">
-                Tiako Live
-              </p>
-            </div>
-
-            <span className="w-fit rounded-full bg-[#F0F3EF] px-3 py-1.5 text-xs font-medium text-[#526456]">
-              Configuration de test
-            </span>
-          </div>
-
-          <div className="border-t border-[#E5E9E4]" />
-
-          <div>
-            <p className="text-sm font-medium text-[#252B27]">
-              Page Facebook de test
-            </p>
-            <p className="mt-1 text-sm text-[#7B857D]">
-              Tiako Live Test
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-[#E5E9E4] bg-[#F8F9F7] p-4">
-            <p className="text-sm font-medium text-[#405C49]">
-              À savoir
-            </p>
-            <p className="mt-2 text-xs leading-6 text-[#7B857D]">
-              La réception des commentaires et le fonctionnement complet
-              du Live Selling doivent encore être validés avec des tests
-              réels. Les informations de connexion ne sont pas modifiables
-              depuis cette page.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Informations de l'application */}
-      <section className="overflow-hidden rounded-2xl border border-[#E5E9E4] bg-white">
-        <div className="border-b border-[#E5E9E4] px-6 py-5">
-          <h3 className="font-semibold text-[#252B27]">
-            Informations de l&apos;application
-          </h3>
-          <p className="mt-1 text-sm text-[#7B857D]">
-            Détails de la version actuelle.
-          </p>
-        </div>
-
-        <div className="space-y-5 p-6">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-sm font-medium text-[#252B27]">
-                Application
-              </p>
-              <p className="mt-1 text-xs text-[#7B857D]">
-                Plateforme de gestion des ventes en direct
+      <Section title="Intégration Facebook et Messenger" subtitle="État réel de la connexion, relevé sur le serveur.">
+        {loadError && <Alert variant="error">{loadError}</Alert>}
+        {integration && (
+          <>
+            <Row label="Envoi des messages Messenger">
+              <Badge ok={integration.messengerMode === "live"} yes="Réel" no="Simulation" />
+            </Row>
+            <Row label="Réception des commentaires (webhook)">
+              <Badge ok={integration.webhookConfigured} yes="Configuré" no="Non configuré" />
+            </Row>
+            <Row label="Page Facebook connectée">
+              <Badge ok={integration.pageConfigured} yes="Configurée" no="Non configurée" />
+            </Row>
+            <div className="mt-4 rounded-xl border border-[#E5E9E4] bg-[#F8F9F7] p-4">
+              <p className="text-sm font-medium text-[#405C49]">À savoir</p>
+              <p className="mt-2 text-xs leading-6 text-[#7B857D]">
+                {integration.messengerMode === "live"
+                  ? "Les messages sont envoyés aux clients via Meta."
+                  : "En mode simulation, aucun message réel n'est envoyé aux clients."}{" "}
+                Les clés de connexion ne sont jamais affichées et ne sont pas modifiables depuis cette page.
               </p>
             </div>
-            <span className="text-sm font-semibold text-[#405C49]">
-              Tiako Live
-            </span>
-          </div>
+          </>
+        )}
+        {!integration && !loadError && <p className="text-sm text-[#7B857D]">Chargement…</p>}
+      </Section>
 
-          <div className="border-t border-[#E5E9E4]" />
-
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-medium text-[#252B27]">
-              Version
-            </p>
-            <span className="rounded-lg bg-[#F0F3EF] px-3 py-1.5 text-xs font-medium text-[#405C49]">
-              {appVersion}
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* Note finale */}
-      <div className="rounded-xl border border-[#E5E9E4] bg-[#F8F9F7] p-5">
-        <p className="text-sm font-medium text-[#252B27]">
-          Évolution des paramètres
-        </p>
-        <p className="mt-2 text-sm leading-6 text-[#7B857D]">
-          Les options de modification du profil, de gestion des accès et
-          de configuration seront ajoutées lorsque les fonctionnalités
-          correspondantes seront disponibles.
-        </p>
-      </div>
+      <Section title="Application" subtitle="Détails de la version en cours d'utilisation.">
+        <Row label="Version">
+          <span className="rounded-lg bg-[#F0F3EF] px-3 py-1.5 text-xs font-medium text-[#405C49]">{appVersion}</span>
+        </Row>
+        <Row label="Environnement">
+          {settings ? (settings.application.environment === "production" ? "Production" : "Développement") : "…"}
+        </Row>
+        {settings?.application.database && <Row label="Base de données">{settings.application.database}</Row>}
+      </Section>
     </div>
   );
 }
