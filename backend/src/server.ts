@@ -16,6 +16,7 @@ import rateLimit from "@fastify/rate-limit";
 import { userRoutes } from "./routes/user-routes.js";
 import { supervisionRoutes } from "./routes/supervision-routes.js";
 import { settingsRoutes } from "./routes/settings-routes.js";
+import { liveRoutes } from "./routes/live-routes.js";
 import { registerMetrics } from "./monitoring/metrics.js";
 import { startWaitlistNotificationJob } from "./services/waitlist-notification-service.js";
 
@@ -71,6 +72,7 @@ await app.register(async (protectedApp) => {
   await protectedApp.register(userRoutes);
   await protectedApp.register(supervisionRoutes);
   await protectedApp.register(settingsRoutes);
+  await protectedApp.register(liveRoutes);
 });
 
 const port = Number(process.env.PORT ?? 4000);

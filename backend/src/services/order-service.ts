@@ -174,8 +174,15 @@ export async function createOrderFromComment(input: CreateOrderInput) {
         Date.now() + reservationHours * 60 * 60 * 1000,
       );
 
+      // La commande appartient au live pendant lequel le commentaire est arrivé.
+      const comment = await tx.comment.findUnique({
+        where: { fbCommentId: sourceCommentId },
+        select: { liveSessionId: true },
+      });
+
       const order = await tx.order.create({
         data: {
+          liveSessionId: comment?.liveSessionId,
           productId: product.id,
           productVariantId,
           quantity,

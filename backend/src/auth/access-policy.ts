@@ -28,6 +28,11 @@ const POLICY: Record<string, Record<string, UserRole[]>> = {
     messages: {
     GET: ["ADMIN", "SELLER"],
   },
+  live: {
+    GET: ["ADMIN", "SELLER"],
+    POST: ["ADMIN", "SELLER"],
+    PATCH: ["ADMIN", "SELLER"],
+  },
   settings: {
     GET: ALL,
     // Le gestionnaire de stock ne peut changer que la rupture de stock

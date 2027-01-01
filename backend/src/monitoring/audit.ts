@@ -12,7 +12,9 @@ export type AuditAction =
   | "RESERVATIONS_EXPIRED"
   | "SETTINGS_UPDATED"
   | "ORDER_PAID"
-  | "ORDER_SHIPPED";
+  | "ORDER_SHIPPED"
+  | "LIVE_STARTED"
+  | "LIVE_ENDED";
 
 type AuditEntry = {
   action: AuditAction;

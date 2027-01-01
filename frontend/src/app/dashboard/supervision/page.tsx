@@ -60,6 +60,8 @@ const actionLabels: Record<string, string> = {
   SETTINGS_UPDATED: "Paramètre modifié",
   ORDER_PAID: "Commande payée",
   ORDER_SHIPPED: "Commande expédiée",
+  LIVE_STARTED: "Live démarré",
+  LIVE_ENDED: "Live terminé",
 };
 
 const statusStyle: Record<Level, { label: string; dot: string }> = {

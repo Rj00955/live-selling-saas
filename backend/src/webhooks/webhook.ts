@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { prisma } from "../config/db.js";
 import { classifyComment } from "../parsers/order-parser.js";
 import { getPurchaseKeywords } from "../services/settings-service.js";
+import { findActiveLive } from "../services/live-service.js";
 import { createOrderFromComment } from "../services/order-service.js";
 import { sendOrderConfirmation, sendWaitlistReply, sendMultipleProductsReply, sendOutOfStockReply } from "../services/messenger-reply-service.js";
 import { extractInboundMessages } from "../messaging/inbound-messages.js";
@@ -120,6 +121,8 @@ export async function webhookRoutes(app: FastifyInstance) {
                 select: { id: true },
               });
 
+              const activeLive = await findActiveLive();
+
               // Enregistrer le commentaire et le relier au client
               await prisma.comment.upsert({
                 where: {
@@ -136,6 +139,7 @@ export async function webhookRoutes(app: FastifyInstance) {
                   userName: customerName,
                   message,
                   customerId: customer.id,
+                  liveSessionId: activeLive?.id,
                 },
               });
 
