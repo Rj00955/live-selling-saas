@@ -2,6 +2,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/db.js";
 import { reserveWaitingEntriesTx } from "./waitlist-service.js";
+import { getReservationHours } from "./settings-service.js";
 
 type CreateOrderInput = {
   productCode: string;
@@ -12,8 +13,6 @@ type CreateOrderInput = {
   size?: string | null;
   color?: string | null;
 };
-
-const RESERVATION_HOURS = 24;
 
 export async function createOrderFromComment(input: CreateOrderInput) {
   const productCode = input.productCode.trim().toUpperCase();
@@ -170,8 +169,9 @@ export async function createOrderFromComment(input: CreateOrderInput) {
         throw new Error("INSUFFICIENT_STOCK");
       }
 
+      const reservationHours = await getReservationHours(tx);
       const reservationExpiresAt = new Date(
-        Date.now() + RESERVATION_HOURS * 60 * 60 * 1000,
+        Date.now() + reservationHours * 60 * 60 * 1000,
       );
 
       const order = await tx.order.create({
@@ -183,7 +183,7 @@ export async function createOrderFromComment(input: CreateOrderInput) {
           customerFbId,
           customerName: input.customerName ?? null,
           sourceCommentId,
-          reservationHours: RESERVATION_HOURS,
+          reservationHours,
           reservationExpiresAt,
         },
       });

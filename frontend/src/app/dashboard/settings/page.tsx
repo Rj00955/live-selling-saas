@@ -8,6 +8,7 @@ import { Alert } from "../../../components/alert";
 const appVersion = "1.0";
 
 type SettingsData = {
+  reservationHours: number;
   shop: { name: string };
   integration: {
     messengerMode: "simulated" | "live";
@@ -78,6 +79,11 @@ export default function SettingsPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  const [hours, setHours] = useState("24");
+  const [saving, setSaving] = useState(false);
+  const [hoursError, setHoursError] = useState("");
+  const [hoursSuccess, setHoursSuccess] = useState("");
+
   useEffect(() => {
     let cancelled = false;
 
@@ -85,7 +91,10 @@ export default function SettingsPage() {
       .then(async (response) => {
         if (!response.ok) throw new Error();
         const data = (await response.json()) as SettingsData;
-        if (!cancelled) setSettings(data);
+        if (!cancelled) {
+          setSettings(data);
+          setHours(String(data.reservationHours));
+        }
       })
       .catch(() => {
         if (!cancelled) setLoadError("Impossible de charger les informations de la plateforme.");
@@ -127,6 +136,31 @@ export default function SettingsPage() {
       setError("Serveur injoignable. Réessayez dans un instant.");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function saveHours(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setHoursError("");
+    setHoursSuccess("");
+    setSaving(true);
+    try {
+      const response = await apiFetch(`${API_URL}/settings`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reservationHours: Number(hours) }),
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        setHoursError(data.error ?? "Impossible d'enregistrer le délai.");
+      } else {
+        setHoursSuccess(`Délai enregistré : ${data.reservationHours} h.`);
+      }
+    } catch {
+      setHoursError("Serveur injoignable. Réessayez dans un instant.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -181,6 +215,27 @@ export default function SettingsPage() {
       <Section title="Boutique" subtitle="Informations générales de votre espace vendeur.">
         <Row label="Nom de la boutique">{settings?.shop.name ?? "…"}</Row>
         <Row label="Nom de la plateforme">Tiako Live</Row>
+      </Section>
+
+      <Section title="Réservations" subtitle="Durée pendant laquelle un article reste réservé au client, de 24 à 48 heures.">
+        <form onSubmit={saveHours} className="max-w-md space-y-3">
+          {hoursError && <Alert variant="error" onClose={() => setHoursError("")}>{hoursError}</Alert>}
+          {hoursSuccess && <Alert variant="success" onClose={() => setHoursSuccess("")}>{hoursSuccess}</Alert>}
+
+          <input type="number" aria-label="Délai de réservation en heures" min={24} max={48} step={1} required
+            disabled={!settings || user.role !== "ADMIN"}
+            value={hours} onChange={(e) => setHours(e.target.value)} className={fieldClass} />
+          <p className="text-xs text-[#7B857D]">
+            S&apos;applique aux nouvelles réservations. Les réservations en cours gardent leur délai.
+          </p>
+
+          {user.role === "ADMIN" && (
+            <button type="submit" disabled={saving || !settings}
+              className="rounded-lg bg-[#405C49] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#33493a] disabled:opacity-60">
+              {saving ? "Enregistrement…" : "Enregistrer le délai"}
+            </button>
+          )}
+        </form>
       </Section>
 
       <Section title="Intégration Facebook et Messenger" subtitle="État réel de la connexion, relevé sur le serveur.">

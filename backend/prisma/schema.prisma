@@ -194,3 +194,10 @@ model AuditLog {
   @@index([createdAt])
   @@index([action, createdAt])
 }
+
+// Réglages de la boutique modifiables depuis la page Paramètres.
+model ShopSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

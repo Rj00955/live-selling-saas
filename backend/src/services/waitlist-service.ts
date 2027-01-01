@@ -1,7 +1,6 @@
 
 import type { Prisma } from "@prisma/client";
-
-const RESERVATION_HOURS = 24;
+import { getReservationHours } from "./settings-service.js";
 
 /**
  * Reserves stock for the first eligible customer.
@@ -78,9 +77,10 @@ export async function reserveNextWaitlistEntryTx(
     return null;
   }
 
-  // Start the 24-hour countdown when stock is actually allocated.
+  // Start the countdown when stock is actually allocated.
+  const reservationHours = await getReservationHours(tx);
   const reservationExpiresAt = new Date(
-    Date.now() + RESERVATION_HOURS * 60 * 60 * 1000,
+    Date.now() + reservationHours * 60 * 60 * 1000,
   );
 
   const order = await tx.order.create({
@@ -93,7 +93,7 @@ export async function reserveNextWaitlistEntryTx(
       customerId: entry.comment.customerId,
       liveSessionId: entry.comment.liveSessionId,
       sourceCommentId: entry.fbCommentId,
-      reservationHours: RESERVATION_HOURS,
+      reservationHours,
       reservationExpiresAt,
     },
   });
