@@ -169,7 +169,7 @@ const [deleting, setDeleting] = useState(false);
 
       const matchesFilter =
         filter === "all" ||
-        (filter === "available" && stock > 5) ||
+        (filter === "available" && stock > 0) ||
         (filter === "low" && stock > 0 && stock <= 5) ||
         (filter === "out" && stock <= 0);
 
