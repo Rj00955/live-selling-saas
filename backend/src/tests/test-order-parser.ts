@@ -245,3 +245,33 @@ test("Tsy haka A1 inbox reste une annulation", () => {
 
   assert.equal(result.intent, "CANCEL");
 });
+
+test("Haka PS03 3 : quantité 3", () => {
+  const result = classifyComment("Haka PS03 3");
+
+  assert.equal(result.intent, "PURCHASE");
+  assert.equal(result.quantity, 3);
+});
+
+test("Haka PS03 3 noir : quantité 3", () => {
+  const result = classifyComment("Haka PS03 3 noir");
+
+  assert.equal(result.intent, "PURCHASE");
+  assert.equal(result.quantity, 3);
+});
+
+test("Haka PS03 42 : quantité 1", () => {
+  const result = classifyComment("Haka PS03 42");
+
+  assert.equal(result.intent, "PURCHASE");
+  assert.equal(result.quantity, 1);
+  assert.equal(result.size, "42");
+});
+
+test("Haka 2 PS03 42 : quantité 2", () => {
+  const result = classifyComment("Haka 2 PS03 42");
+
+  assert.equal(result.intent, "PURCHASE");
+  assert.equal(result.quantity, 2);
+  assert.equal(result.size, "42");
+});

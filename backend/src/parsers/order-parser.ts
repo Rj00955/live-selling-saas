@@ -125,7 +125,13 @@ export function classifyComment(message: string): ParsedComment {
       /^\s*(?:X|×)\s*([+-]?\d+(?:[.,]\d+)?)/,
     );
 
-    const quantityMatch = afterMatch ?? beforeMatch;
+    // Quantité écrite après le code : "Haka PS03 3".
+    // Les nombres de 35 à 47 sont des pointures, pas des quantités.
+    const trailingMatch = afterCode.match(
+      /^\s+(?!(?:3[5-9]|4[0-7])(?!\d))(\d{1,2}(?:[.,]\d+)?)(?=\s*[.!?,]*\s*$|\s+[A-Z])/,
+    );
+
+    const quantityMatch = afterMatch ?? beforeMatch ?? trailingMatch;
 
     if (quantityMatch) {
       quantity = Number(quantityMatch[1].replace(",", "."));
