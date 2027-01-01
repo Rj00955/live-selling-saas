@@ -100,6 +100,7 @@ model Order {
   reservationHours     Int       @default(24)
   reservationExpiresAt DateTime?
   stockReleasedAt      DateTime?
+  shippedAt            DateTime?
   waitlistEntry      WaitlistEntry?
   customerId String?
 
@@ -163,4 +164,41 @@ model WaitlistEntry {
   order Order? @relation(fields: [orderId], references: [id], onDelete: SetNull)
   @@index([status, createdAt])
   @@index([productId, productVariantId, status])
+}
+enum UserRole {
+  ADMIN
+  SELLER
+  STOCK_MANAGER
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         UserRole
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// Journal d'audit : qui a fait quoi, et quand (page Supervision).
+model AuditLog {
+  id         String   @id @default(cuid())
+  createdAt  DateTime @default(now())
+  action     String
+  actorId    String?
+  actorEmail String?
+  target     String?
+  details    String?
+
+  @@index([createdAt])
+  @@index([action, createdAt])
+}
+
+// Réglages de la boutique modifiables depuis la page Paramètres.
+model ShopSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }

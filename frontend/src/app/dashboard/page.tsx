@@ -1,8 +1,17 @@
 
 "use client";
-
+import { apiFetch } from "../../lib/api";
 import { useCallback, useEffect, useState } from "react";
-
+import { AdminStats } from "../../components/admin-stats";
+import {
+  Boxes,
+  CircleCheck,
+  Coins,
+  Package,
+  RefreshCw,
+  TriangleAlert,
+} from "lucide-react";
+import { Alert } from "../../components/alert";
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -36,7 +45,7 @@ export default function DashboardOverview() {
 
  const loadProducts = useCallback(async () => {
   try {
-    const response = await fetch(`${API_URL}/products`);
+    const response = await apiFetch(`${API_URL}/products`);
 
     if (!response.ok) {
       throw new Error("Impossible de charger les produits.");
@@ -155,25 +164,25 @@ useEffect(() => {
       label: "Total produits",
       value: totalProducts,
       detail: "Produits enregistrés",
-      icon: "▦",
+      icon: Package,
     },
     {
       label: "Stock disponible",
       value: totalStock,
       detail: "Unités en stock",
-      icon: "□",
+      icon: Boxes
     },
     {
       label: "Valeur du stock",
       value: formatPrice(stockValue),
       detail: "Valeur totale estimée",
-      icon: "₳",
+      icon: Coins,
     },
     {
       label: "Stock faible",
       value: lowStock.length,
       detail: "Produits à réapprovisionner",
-      icon: "!",
+      icon: TriangleAlert
     },
   ];
 
@@ -197,16 +206,21 @@ useEffect(() => {
           disabled={loading}
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#E5E9E4] bg-white px-4 py-2.5 text-sm font-medium text-[#405C49] transition hover:bg-[#F5F6F4] disabled:opacity-50"
         >
-          <span>↻</span>
+                    <RefreshCw
+            aria-hidden
+            className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+          />
           Actualiser
         </button>
       </div>
 
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error && (
+        <Alert variant="error" onClose={() => setError("")}>
           {error}
-        </div>
+        </Alert>
       )}
+
+            <AdminStats />
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat) => (
@@ -218,8 +232,8 @@ useEffect(() => {
               <p className="text-sm font-medium text-[#7B857D]">
                 {stat.label}
               </p>
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#DCE9DF] text-lg font-semibold text-[#405C49]">
-                {stat.icon}
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#DCE9DF] text-[#405C49]">
+                <stat.icon aria-hidden className="h-5 w-5" />
               </span>
             </div>
 
@@ -261,7 +275,12 @@ useEffect(() => {
           ) : lowStock.length === 0 &&
             outOfStock.length === 0 ? (
             <div className="mt-6 rounded-xl bg-[#F5F6F4] p-5 text-center">
+                            <CircleCheck
+                aria-hidden
+                className="mx-auto mb-2 h-6 w-6 text-[#405C49]"
+              />
               <p className="text-sm font-medium text-[#405C49]">
+
                 Tout est en ordre !
               </p>
               <p className="mt-1 text-xs text-[#7B857D]">

@@ -3,6 +3,7 @@ export type CommentIntent =
   | "PURCHASE"
   | "PURCHASE_INCOMPLETE"
   | "INVALID_QUANTITY"
+  | "MULTIPLE_PRODUCTS"
   | "PRICE"
   | "AVAILABILITY"
   | "VARIANT"
@@ -97,12 +98,29 @@ function extractColor(text: string): string | null {
   return null;
 }
 
-export function classifyComment(message: string): ParsedComment {
-  const text = message
+function normalizeText(value: string): string {
+  return value
     .toUpperCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .trim();
+}
+
+// Mot d'achat ajouté par le vendeur, cherché comme un mot entier.
+function containsKeyword(text: string, keyword: string): boolean {
+  const escaped = normalizeText(keyword).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  return (
+    escaped !== "" &&
+    new RegExp(`(?<![A-Z0-9])${escaped}(?![A-Z0-9])`).test(text)
+  );
+}
+
+export function classifyComment(
+  message: string,
+  extraKeywords: string[] = [],
+): ParsedComment {
+  const text = normalizeText(message);
 
   const codeMatch = text.match(
   /(?:^|[\s#])([A-Z][A-Z0-9]*\d+)(?=$|[\s.,!?])/,
@@ -125,7 +143,13 @@ export function classifyComment(message: string): ParsedComment {
       /^\s*(?:X|×)\s*([+-]?\d+(?:[.,]\d+)?)/,
     );
 
-    const quantityMatch = afterMatch ?? beforeMatch;
+    // Quantité écrite après le code : "Haka PS03 3".
+    // Les nombres de 35 à 47 sont des pointures, pas des quantités.
+    const trailingMatch = afterCode.match(
+      /^\s+(?!(?:3[5-9]|4[0-7])(?!\d))(\d{1,2}(?:[.,]\d+)?)(?=\s*[.!?,]*\s*$|\s+[A-Z])/,
+    );
+
+    const quantityMatch = afterMatch ?? beforeMatch ?? trailingMatch;
 
     if (quantityMatch) {
       quantity = Number(quantityMatch[1].replace(",", "."));
@@ -159,6 +183,26 @@ export function classifyComment(message: string): ParsedComment {
     return result("CANCEL");
   }
 
+  const purchaseIntent =
+  /\b(JE PRENDS|JE PREND|JP|MAKA\s+(?:\d+\s+)?AHO|ALAINA|HAKA|OMEO|RAISO|RESERVE|RESERVER|COMMANDE|COMMANDER|ACHETE|ACHETER)\b/.test(text) ||
+    extraKeywords.some((keyword) => containsKeyword(text, keyword));
+   
+  // Plusieurs produits différents : aucune commande, le client doit
+  // écrire un commentaire par produit.
+  const productCodes = new Set(
+    text.match(/(?<![A-Z0-9])[A-Z][A-Z0-9]*\d+(?![A-Z0-9])/g),
+  );
+
+  if (purchaseIntent && productCodes.size > 1) {
+    return result("MULTIPLE_PRODUCTS");
+  }
+
+      if (purchaseIntent && productCode) {
+    return validQuantity
+      ? result("PURCHASE")
+      : result("INVALID_QUANTITY", quantity);
+  }
+  
   // 2. Prix
   if (/\b(OHATRINONA|PRIX|COMBIEN|ARIARY|PRICE)\b/.test(text)) {
     return result("PRICE");
@@ -181,9 +225,7 @@ export function classifyComment(message: string): ParsedComment {
   }
 
   // 5. Achat explicite : priorité sur la détection des variantes
-  const purchaseIntent =
-  /\b(JE PRENDS|JE PREND|JP|MAKA\s+(?:\d+\s+)?AHO|ALAINA|HAKA|OMEO|RAISO|RESERVE|RESERVER|COMMANDE|COMMANDER|ACHETE|ACHETER)\b/.test(text);
-   
+  
     if (purchaseIntent && productCode && !validQuantity) {
     return result("INVALID_QUANTITY", quantity);
   }

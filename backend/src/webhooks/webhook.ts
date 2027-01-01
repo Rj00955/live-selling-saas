@@ -3,8 +3,12 @@ import type { FastifyInstance } from "fastify";
 import crypto from "node:crypto";
 import { prisma } from "../config/db.js";
 import { classifyComment } from "../parsers/order-parser.js";
+import { getPurchaseKeywords } from "../services/settings-service.js";
+import { findActiveLive } from "../services/live-service.js";
 import { createOrderFromComment } from "../services/order-service.js";
-
+import { sendOrderConfirmation, sendWaitlistReply, sendMultipleProductsReply, sendOutOfStockReply } from "../services/messenger-reply-service.js";
+import { extractInboundMessages } from "../messaging/inbound-messages.js";
+import { handleCustomerReply } from "../services/messenger-conversation-service.js";
 export async function webhookRoutes(app: FastifyInstance) {
   app.addContentTypeParser(
     "application/json",
@@ -57,6 +61,12 @@ export async function webhookRoutes(app: FastifyInstance) {
 
       if (payload.object === "page" && Array.isArray(payload.entry)) {
         for (const entry of payload.entry) {
+
+          // Réponses des clients sur Messenger (champ `messaging`).
+          for (const inbound of extractInboundMessages(entry)) {
+            void handleCustomerReply(inbound, req.log);
+          }
+
           if (!Array.isArray(entry.changes)) continue;
 
           for (const change of entry.changes) {
@@ -69,6 +79,15 @@ export async function webhookRoutes(app: FastifyInstance) {
               !value?.comment_id ||
               typeof value?.message !== "string" ||
               !value?.from?.id
+            ) {
+              continue;
+            }
+
+            // La Page ne peut pas passer commande : on ignore ses propres commentaires.
+            const authorId = String(value.from.id);
+            if (
+              authorId === String(entry.id) ||
+              authorId === process.env.META_PAGE_ID
             ) {
               continue;
             }
@@ -96,6 +115,14 @@ export async function webhookRoutes(app: FastifyInstance) {
                 },
               });
 
+              // Meta peut livrer deux fois le même commentaire.
+              const alreadySeen = await prisma.comment.findUnique({
+                where: { fbCommentId: commentId },
+                select: { id: true },
+              });
+
+              const activeLive = await findActiveLive();
+
               // Enregistrer le commentaire et le relier au client
               await prisma.comment.upsert({
                 where: {
@@ -112,10 +139,11 @@ export async function webhookRoutes(app: FastifyInstance) {
                   userName: customerName,
                   message,
                   customerId: customer.id,
+                  liveSessionId: activeLive?.id,
                 },
               });
 
-              const parsed = classifyComment(message);
+              const parsed = classifyComment(message, await getPurchaseKeywords());
 
               if (parsed.intent === "INVALID_QUANTITY") {
                 req.log.warn(
@@ -126,6 +154,17 @@ export async function webhookRoutes(app: FastifyInstance) {
                   },
                   "Invalid quantity detected: order not created",
                 );
+                continue;
+              }
+
+              if (parsed.intent === "MULTIPLE_PRODUCTS") {
+                req.log.info(
+                  { commentId, message },
+                  "Several products in one comment: order not created",
+                );
+                if (!alreadySeen) {
+                  void sendMultipleProductsReply(commentId, customerName, req.log);
+                }
                 continue;
               }
 
@@ -151,6 +190,12 @@ export async function webhookRoutes(app: FastifyInstance) {
                 color,
               } = parsed;
 
+              // Un même événement peut être livré deux fois : ne répondre qu'une fois.
+              const alreadyWaiting = await prisma.waitlistEntry.findUnique({
+                where: { fbCommentId: commentId },
+                select: { id: true },
+              });
+
               const result = await createOrderFromComment({
                 productCode,
                 quantity,
@@ -173,6 +218,14 @@ export async function webhookRoutes(app: FastifyInstance) {
                   },
                   "Order created from Facebook comment",
                 );
+
+                  
+                // Réponse Messenger en arrière-plan : un échec n'affecte jamais la commande.
+                void sendOrderConfirmation(
+                  result.order.id,
+                  commentId,
+                  req.log,
+                );
               } else if (
                 "duplicate" in result &&
                 result.duplicate
@@ -181,6 +234,24 @@ export async function webhookRoutes(app: FastifyInstance) {
                   { commentId, productCode },
                   "Duplicate comment ignored",
                 );
+              } else if ("refused" in result && result.refused) {
+                req.log.info(
+                  { commentId, productCode, quantity },
+                  "Order refused: out of stock",
+                );
+
+                if (!alreadySeen) {
+                  void sendOutOfStockReply(commentId, customerName, req.log);
+                }
+              } else if ("waitlisted" in result && result.waitlisted) {
+                req.log.info(
+                  { commentId, productCode, quantity },
+                  "Customer added to waitlist",
+                );
+
+                if (!alreadyWaiting) {
+                  void sendWaitlistReply(commentId, customerName, req.log);
+                }
               } else {
                 req.log.info(
                   {

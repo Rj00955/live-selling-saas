@@ -1,14 +1,12 @@
 
 import type { Prisma } from "@prisma/client";
-
-const RESERVATION_HOURS = 24;
+import { getReservationHours } from "./settings-service.js";
 
 /**
  * Reserves stock for the first eligible customer.
  * Must be called inside a Prisma transaction.
  *
  * One entry is processed per call.
- * RESERVED and NOTIFIED entries block the queue.
  * FIFO is strict: never skip the oldest WAITING entry.
  */
 export async function reserveNextWaitlistEntryTx(
@@ -16,22 +14,6 @@ export async function reserveNextWaitlistEntryTx(
   productId: string,
   productVariantId: string | null,
 ) {
-  // An existing reservation or notification blocks the queue.
-  const activeEntry = await tx.waitlistEntry.findFirst({
-    where: {
-      productId,
-      productVariantId,
-      status: {
-        in: ["RESERVED", "NOTIFIED"],
-      },
-    },
-    select: {
-      id: true,
-    },
-  });
-
-  if (activeEntry) return null;
-
   // Get the oldest waiting entry.
   const entry = await tx.waitlistEntry.findFirst({
     where: {
@@ -95,7 +77,12 @@ export async function reserveNextWaitlistEntryTx(
     return null;
   }
 
-  // Create the order without starting the 24-hour countdown.
+  // Start the countdown when stock is actually allocated.
+  const reservationHours = await getReservationHours(tx);
+  const reservationExpiresAt = new Date(
+    Date.now() + reservationHours * 60 * 60 * 1000,
+  );
+
   const order = await tx.order.create({
     data: {
       productId,
@@ -106,8 +93,8 @@ export async function reserveNextWaitlistEntryTx(
       customerId: entry.comment.customerId,
       liveSessionId: entry.comment.liveSessionId,
       sourceCommentId: entry.fbCommentId,
-      reservationHours: RESERVATION_HOURS,
-      reservationExpiresAt: null,
+      reservationHours,
+      reservationExpiresAt,
     },
   });
 
@@ -134,4 +121,18 @@ export async function reserveNextWaitlistEntryTx(
   });
 
   return { entry, order };
+}
+
+/**
+ * Serves waiting customers in FIFO order for as long as the stock allows.
+ * Stops at the first customer whose quantity cannot be satisfied.
+ */
+export async function reserveWaitingEntriesTx(
+  tx: Prisma.TransactionClient,
+  productId: string,
+  productVariantId: string | null,
+) {
+  while (await reserveNextWaitlistEntryTx(tx, productId, productVariantId)) {
+    // Each turn reserves stock for one customer.
+  }
 }

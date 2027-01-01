@@ -216,3 +216,85 @@ test("HAKA A1 sans quantité utilise une unité", () => {
   assert.equal(result.intent, "PURCHASE");
   assert.equal(result.quantity, 1);
 });
+
+test("HAKA 1 B2 inbox est reconnu comme un achat", () => {
+  const result = classifyComment("HAKA 1 B2 inbox");
+
+  assert.equal(result.intent, "PURCHASE");
+  assert.equal(result.productCode, "B2");
+  assert.equal(result.quantity, 1);
+});
+
+test("JP A1 tana est reconnu comme un achat", () => {
+  const result = classifyComment("JP A1 tana");
+
+  assert.equal(result.intent, "PURCHASE");
+  assert.equal(result.productCode, "A1");
+});
+
+test("Je prends 2 C3 livraison est reconnu comme un achat de 2 unités", () => {
+  const result = classifyComment("Je prends 2 C3 livraison");
+
+  assert.equal(result.intent, "PURCHASE");
+  assert.equal(result.productCode, "C3");
+  assert.equal(result.quantity, 2);
+});
+
+test("Tsy haka A1 inbox reste une annulation", () => {
+  const result = classifyComment("Tsy haka A1 inbox");
+
+  assert.equal(result.intent, "CANCEL");
+});
+
+test("Haka PS03 3 : quantité 3", () => {
+  const result = classifyComment("Haka PS03 3");
+
+  assert.equal(result.intent, "PURCHASE");
+  assert.equal(result.quantity, 3);
+});
+
+test("Haka PS03 3 noir : quantité 3", () => {
+  const result = classifyComment("Haka PS03 3 noir");
+
+  assert.equal(result.intent, "PURCHASE");
+  assert.equal(result.quantity, 3);
+});
+
+test("Haka PS03 42 : quantité 1", () => {
+  const result = classifyComment("Haka PS03 42");
+
+  assert.equal(result.intent, "PURCHASE");
+  assert.equal(result.quantity, 1);
+  assert.equal(result.size, "42");
+});
+
+test("Haka 2 PS03 42 : quantité 2", () => {
+  const result = classifyComment("Haka 2 PS03 42");
+
+  assert.equal(result.intent, "PURCHASE");
+  assert.equal(result.quantity, 2);
+  assert.equal(result.size, "42");
+});
+
+test("Haka PS03 et TT03 donne MULTIPLE_PRODUCTS", () => {
+  assert.equal(classifyComment("Haka PS03 et TT03").intent, "MULTIPLE_PRODUCTS");
+});
+
+test("JP A1, B2 donne MULTIPLE_PRODUCTS", () => {
+  assert.equal(classifyComment("JP A1, B2").intent, "MULTIPLE_PRODUCTS");
+});
+
+test("Haka A1 A1 donne PURCHASE", () => {
+  assert.equal(classifyComment("Haka A1 A1").intent, "PURCHASE");
+});
+
+test("Haka A1 2XL donne PURCHASE", () => {
+  assert.equal(classifyComment("Haka A1 2XL").intent, "PURCHASE");
+});
+
+test("Un mot-clé ajouté par le vendeur déclenche un achat", () => {
+  assert.notEqual(classifyComment("Mividy A1").intent, "PURCHASE");
+  assert.equal(classifyComment("Mividy A1", ["mividy"]).intent, "PURCHASE");
+  assert.equal(classifyComment("Mividyko A1", ["mividy"]).intent, "UNCLEAR");
+  assert.equal(classifyComment("Tsy haka A1", ["haka"]).intent, "CANCEL");
+});

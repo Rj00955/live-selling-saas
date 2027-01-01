@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../config/db.js";
-import { reserveNextWaitlistEntryTx } from "./waitlist-service.js";
+import { reserveWaitingEntriesTx } from "./waitlist-service.js";
 
 type ProductVariantInput = {
   size?: string | null;
@@ -43,7 +43,7 @@ function normalizeVariants(variants: ProductVariantInput[]) {
     }
 
     if (!Number.isSafeInteger(variant.stock) || variant.stock < 0) {
-      throw new Error("Le stock de chaque variante doit Ãªtre positif ou nul.");
+      throw new Error("Le stock de chaque variante doit être positif ou nul.");
     }
 
     return {
@@ -57,7 +57,7 @@ function normalizeVariants(variants: ProductVariantInput[]) {
     };
   });
 
-  // Toutes les variantes doivent utiliser les mÃªmes dimensions.
+  // Toutes les variantes doivent utiliser les mêmes dimensions.
   const hasSize = normalized[0].size !== null;
   const hasColor = normalized[0].color !== null;
 
@@ -67,7 +67,7 @@ function normalizeVariants(variants: ProductVariantInput[]) {
       (variant.color !== null) !== hasColor
     ) {
       throw new Error(
-        "Toutes les variantes doivent utiliser les mÃªmes dimensions.",
+        "Toutes les variantes doivent utiliser les mêmes dimensions.",
       );
     }
   }
@@ -75,7 +75,7 @@ function normalizeVariants(variants: ProductVariantInput[]) {
   const keys = normalized.map((variant) => variant.combinationKey);
 
   if (new Set(keys).size !== keys.length) {
-    throw new Error("Deux variantes ont la mÃªme combinaison.");
+    throw new Error("Deux variantes ont la même combinaison.");
   }
 
   return normalized;
@@ -106,11 +106,11 @@ export async function createProduct(input: CreateProductInput) {
   }
 
   if (!Number.isSafeInteger(input.price) || input.price <= 0) {
-    throw new Error("Le prix doit Ãªtre un entier positif.");
+    throw new Error("Le prix doit être un entier positif.");
   }
 
   if (!Number.isSafeInteger(input.stock) || input.stock < 0) {
-    throw new Error("Le stock doit Ãªtre un entier positif ou nul.");
+    throw new Error("Le stock doit être un entier positif ou nul.");
   }
 
   const variants = hasVariants
@@ -119,7 +119,7 @@ export async function createProduct(input: CreateProductInput) {
 
   if (hasVariants && input.stock !== 0) {
     throw new Error(
-      "Le stock global doit Ãªtre Ã©gal Ã  zÃ©ro pour un produit avec variantes.",
+      "Le stock global doit être égal à zéro pour un produit avec variantes.",
     );
   }
 
@@ -214,7 +214,7 @@ export async function updateProduct(
 
     if (input.price !== undefined) {
       if (!Number.isSafeInteger(input.price) || input.price <= 0) {
-        throw new Error("Le prix doit Ãªtre un entier positif.");
+        throw new Error("Le prix doit être un entier positif.");
       }
       data.price = input.price;
     }
@@ -240,13 +240,13 @@ if (existing.variants.length > 0) {
       (variant.color !== null) !== hasColor
     ) {
       throw new Error(
-        "Les dimensions des variantes ne peuvent pas Ãªtre modifiÃ©es.",
+        "Les dimensions des variantes ne peuvent pas être modifiées.",
       );
     }
   }
 }
 
-// VÃ©rifier qu'aucune variante existante n'a Ã©tÃ© oubliÃ©e.
+// Vérifier qu'aucune variante existante n'a été oubliée.
 const submittedKeys = new Set(
   variants.map((variant) => variant.combinationKey),
 );
@@ -257,7 +257,7 @@ const omittedVariants = existing.variants.filter(
 
 if (omittedVariants.length > 0) {
   throw new Error(
-    "Certaines variantes existantes sont absentes. Leur suppression doit Ãªtre explicite.",
+    "Certaines variantes existantes sont absentes. Leur suppression doit être explicite.",
   );
 }
         for (const variant of variants) {
@@ -295,7 +295,7 @@ if (omittedVariants.length > 0) {
   });
 
   if (difference > 0) {
-    await reserveNextWaitlistEntryTx(tx, id, saved.id);
+    await reserveWaitingEntriesTx(tx, id, saved.id);
   }
 
   if (difference !== 0) {
@@ -323,7 +323,7 @@ if (omittedVariants.length > 0) {
 
       if (input.stock !== undefined) {
         if (!Number.isSafeInteger(input.stock) || input.stock < 0) {
-          throw new Error("Le stock doit Ãªtre un entier positif ou nul.");
+          throw new Error("Le stock doit être un entier positif ou nul.");
         }
 
         const difference = input.stock - existing.stock;
@@ -353,7 +353,7 @@ data.stock = { increment: difference };
     }
 
     if (!existing.hasVariants && input.stock !== undefined && input.stock > existing.stock) {
-      await reserveNextWaitlistEntryTx(tx, id, null);
+      await reserveWaitingEntriesTx(tx, id, null);
     }
 
     return tx.product.findUniqueOrThrow({
@@ -375,7 +375,7 @@ export async function deleteProduct(id: string) {
           throw new Error("PRODUCT_NOT_FOUND");
         }
 
-        // VÃ©rifier les commandes associÃ©es au produit.
+        // Vérifier les commandes associées au produit.
         const orderCount = await tx.order.count({
           where: { productId: id },
         });
@@ -384,7 +384,7 @@ export async function deleteProduct(id: string) {
           throw new Error("PRODUCT_HAS_HISTORY");
         }
 
-        // RÃ©cupÃ©rer les mouvements de stock du produit.
+        // Récupérer les mouvements de stock du produit.
         const movements = await tx.stockMovement.findMany({
           where: { productId: id },
           select: {
@@ -392,9 +392,9 @@ export async function deleteProduct(id: string) {
           },
         });
 
-        // Seuls les mouvements de stock initiaux sont autorisÃ©s.
-        // Les mouvements d'ajustement ou de rÃ©approvisionnement
-        // ultÃ©rieurs empÃªchent la suppression.
+        // Seuls les mouvements de stock initiaux sont autorisés.
+        // Les mouvements d'ajustement ou de réapprovisionnement
+        // ultérieurs empêchent la suppression.
         const hasRealStockHistory = movements.some(
           (movement) =>
             !movement.idempotencyKey?.startsWith("initial-restock:"),
@@ -404,7 +404,7 @@ export async function deleteProduct(id: string) {
           throw new Error("PRODUCT_HAS_HISTORY");
         }
 
-        // Supprimer d'abord les mouvements initiaux qui rÃ©fÃ©rencent
+        // Supprimer d'abord les mouvements initiaux qui référencent
         // le produit ou ses variantes.
         await tx.stockMovement.deleteMany({
           where: {

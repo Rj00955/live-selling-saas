@@ -1,7 +1,8 @@
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/db.js";
-import { reserveNextWaitlistEntryTx } from "./waitlist-service.js";
+import { reserveWaitingEntriesTx } from "./waitlist-service.js";
+import { getOutOfStockPolicy, getReservationHours } from "./settings-service.js";
 
 type CreateOrderInput = {
   productCode: string;
@@ -12,8 +13,6 @@ type CreateOrderInput = {
   size?: string | null;
   color?: string | null;
 };
-
-const RESERVATION_HOURS = 24;
 
 export async function createOrderFromComment(input: CreateOrderInput) {
   const productCode = input.productCode.trim().toUpperCase();
@@ -155,12 +154,35 @@ export async function createOrderFromComment(input: CreateOrderInput) {
         }
       }
 
+      // File d'attente stricte : tant que des clients attendent ce produit
+      // (ou cette variante), un nouveau client se place derrière eux.
+      // L'erreur annule la transaction, donc le stock retiré plus haut.
+      const waitingCount = await tx.waitlistEntry.count({
+        where: {
+          productId: product.id,
+          productVariantId,
+          status: "WAITING",
+        },
+      });
+
+      if (waitingCount > 0) {
+        throw new Error("INSUFFICIENT_STOCK");
+      }
+
+      const reservationHours = await getReservationHours(tx);
       const reservationExpiresAt = new Date(
-        Date.now() + RESERVATION_HOURS * 60 * 60 * 1000,
+        Date.now() + reservationHours * 60 * 60 * 1000,
       );
+
+      // La commande appartient au live pendant lequel le commentaire est arrivé.
+      const comment = await tx.comment.findUnique({
+        where: { fbCommentId: sourceCommentId },
+        select: { liveSessionId: true },
+      });
 
       const order = await tx.order.create({
         data: {
+          liveSessionId: comment?.liveSessionId,
           productId: product.id,
           productVariantId,
           quantity,
@@ -168,7 +190,7 @@ export async function createOrderFromComment(input: CreateOrderInput) {
           customerFbId,
           customerName: input.customerName ?? null,
           sourceCommentId,
-          reservationHours: RESERVATION_HOURS,
+          reservationHours,
           reservationExpiresAt,
         },
       });
@@ -197,6 +219,14 @@ export async function createOrderFromComment(input: CreateOrderInput) {
     if (error instanceof Error && error.message === "INSUFFICIENT_STOCK") {
   if (!waitlistProductId) {
     throw error;
+  }
+
+  if ((await getOutOfStockPolicy()) === "REFUSE") {
+    return {
+      success: false,
+      refused: true,
+      message: "Stock insuffisant. La commande n'a pas été enregistrée.",
+    };
   }
 
   await prisma.waitlistEntry.upsert({
@@ -426,7 +456,7 @@ await tx.waitlistEntry.updateMany({
 });
 
 // Réserver le stock libéré au prochain client prioritaire.
-await reserveNextWaitlistEntryTx(
+await reserveWaitingEntriesTx(
   tx,
   order.productId,
   order.productVariantId,
@@ -437,4 +467,34 @@ await reserveNextWaitlistEntryTx(
       message: "Commande annulée et stock restitué.",
     };
   });
+}
+
+// Paiement constaté par le vendeur : CONFIRMED -> PAID.
+export async function markOrderPaid(orderId: string) {
+  const updated = await prisma.order.updateMany({
+    where: { id: orderId, status: "CONFIRMED" },
+    data: { status: "PAID" },
+  });
+
+  return updated.count === 1
+    ? { success: true, message: "Commande marquée comme payée." }
+    : {
+        success: false,
+        message: "Seules les commandes confirmées peuvent être marquées payées.",
+      };
+}
+
+// Expédition : uniquement une commande payée et pas encore expédiée.
+export async function shipOrder(orderId: string) {
+  const updated = await prisma.order.updateMany({
+    where: { id: orderId, status: "PAID", shippedAt: null },
+    data: { shippedAt: new Date() },
+  });
+
+  return updated.count === 1
+    ? { success: true, message: "Expédition validée." }
+    : {
+        success: false,
+        message: "Seules les commandes payées et non expédiées peuvent être expédiées.",
+      };
 }
