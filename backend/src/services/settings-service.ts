@@ -29,3 +29,24 @@ export async function setReservationHours(hours: number): Promise<void> {
     create: { key: RESERVATION_HOURS_KEY, value: String(hours) },
   });
 }
+
+export const OUT_OF_STOCK_POLICIES = ["WAITLIST", "REFUSE"] as const;
+export type OutOfStockPolicy = (typeof OUT_OF_STOCK_POLICIES)[number];
+const OUT_OF_STOCK_KEY = "outOfStockPolicy";
+
+// Que faire quand le stock manque : liste d'attente (défaut) ou refus.
+export async function getOutOfStockPolicy(): Promise<OutOfStockPolicy> {
+  const setting = await prisma.shopSetting.findUnique({
+    where: { key: OUT_OF_STOCK_KEY },
+  });
+
+  return setting?.value === "REFUSE" ? "REFUSE" : "WAITLIST";
+}
+
+export async function setOutOfStockPolicy(policy: OutOfStockPolicy): Promise<void> {
+  await prisma.shopSetting.upsert({
+    where: { key: OUT_OF_STOCK_KEY },
+    update: { value: policy },
+    create: { key: OUT_OF_STOCK_KEY, value: policy },
+  });
+}

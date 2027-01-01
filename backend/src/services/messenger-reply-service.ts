@@ -5,6 +5,7 @@ import {
   buildOrderConfirmationText,
   WAITLIST_PUBLIC_REPLY,
   MULTIPLE_PRODUCTS_PUBLIC_REPLY,
+  OUT_OF_STOCK_PUBLIC_REPLY,
 } from "../messaging/order-message.js";
 import { recordMessage } from "../messaging/message-log.js";
 
@@ -87,7 +88,7 @@ export async function sendOrderConfirmation(
 // Réponse publique sous un commentaire. Elle laisse le message privé
 // disponible pour plus tard.
 async function sendPublicReply(
-  kind: "WAITLIST_REPLY" | "MULTIPLE_PRODUCTS_REPLY",
+  kind: "WAITLIST_REPLY" | "MULTIPLE_PRODUCTS_REPLY" | "OUT_OF_STOCK_REPLY",
   text: string,
   commentId: string,
   customerName: string | null,
@@ -130,4 +131,12 @@ export function sendMultipleProductsReply(
   log: FastifyBaseLogger,
 ) {
   return sendPublicReply("MULTIPLE_PRODUCTS_REPLY", MULTIPLE_PRODUCTS_PUBLIC_REPLY, commentId, customerName, log);
+}
+
+export function sendOutOfStockReply(
+  commentId: string,
+  customerName: string | null,
+  log: FastifyBaseLogger,
+) {
+  return sendPublicReply("OUT_OF_STOCK_REPLY", OUT_OF_STOCK_PUBLIC_REPLY, commentId, customerName, log);
 }

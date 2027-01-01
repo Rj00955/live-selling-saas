@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { prisma } from "../config/db.js";
 import { classifyComment } from "../parsers/order-parser.js";
 import { createOrderFromComment } from "../services/order-service.js";
-import { sendOrderConfirmation, sendWaitlistReply, sendMultipleProductsReply } from "../services/messenger-reply-service.js";
+import { sendOrderConfirmation, sendWaitlistReply, sendMultipleProductsReply, sendOutOfStockReply } from "../services/messenger-reply-service.js";
 import { extractInboundMessages } from "../messaging/inbound-messages.js";
 import { handleCustomerReply } from "../services/messenger-conversation-service.js";
 export async function webhookRoutes(app: FastifyInstance) {
@@ -229,6 +229,15 @@ export async function webhookRoutes(app: FastifyInstance) {
                   { commentId, productCode },
                   "Duplicate comment ignored",
                 );
+              } else if ("refused" in result && result.refused) {
+                req.log.info(
+                  { commentId, productCode, quantity },
+                  "Order refused: out of stock",
+                );
+
+                if (!alreadySeen) {
+                  void sendOutOfStockReply(commentId, customerName, req.log);
+                }
               } else if ("waitlisted" in result && result.waitlisted) {
                 req.log.info(
                   { commentId, productCode, quantity },

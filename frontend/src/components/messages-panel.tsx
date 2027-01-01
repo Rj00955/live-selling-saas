@@ -6,7 +6,7 @@ import { API_URL, apiFetch } from "../lib/api";
 interface MessageEntry {
   id: string;
   at: string;
-  kind: "CONFIRMATION" | "ACKNOWLEDGEMENT" | "SELLER_ALERT" | "WAITLIST_REPLY" | "MULTIPLE_PRODUCTS_REPLY";
+  kind: "CONFIRMATION" | "ACKNOWLEDGEMENT" | "SELLER_ALERT" | "WAITLIST_REPLY" | "MULTIPLE_PRODUCTS_REPLY" | "OUT_OF_STOCK_REPLY";
   orderId: string | null;
   customerName: string | null;
   text: string;
@@ -31,6 +31,10 @@ const kinds: Record<
   },
   MULTIPLE_PRODUCTS_REPLY: {
     label: "Réponse publique : un produit par commentaire",
+    className: "bg-gray-100 text-gray-700",
+  },
+  OUT_OF_STOCK_REPLY: {
+    label: "Réponse publique : rupture de stock",
     className: "bg-gray-100 text-gray-700",
   },
   SELLER_ALERT: {

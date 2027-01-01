@@ -2,7 +2,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/db.js";
 import { reserveWaitingEntriesTx } from "./waitlist-service.js";
-import { getReservationHours } from "./settings-service.js";
+import { getOutOfStockPolicy, getReservationHours } from "./settings-service.js";
 
 type CreateOrderInput = {
   productCode: string;
@@ -212,6 +212,14 @@ export async function createOrderFromComment(input: CreateOrderInput) {
     if (error instanceof Error && error.message === "INSUFFICIENT_STOCK") {
   if (!waitlistProductId) {
     throw error;
+  }
+
+  if ((await getOutOfStockPolicy()) === "REFUSE") {
+    return {
+      success: false,
+      refused: true,
+      message: "Stock insuffisant. La commande n'a pas été enregistrée.",
+    };
   }
 
   await prisma.waitlistEntry.upsert({

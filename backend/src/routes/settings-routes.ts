@@ -4,6 +4,9 @@ import { auditAs } from "../monitoring/audit.js";
 import {
   getReservationHours,
   setReservationHours,
+  getOutOfStockPolicy,
+  setOutOfStockPolicy,
+  OUT_OF_STOCK_POLICIES,
   MIN_RESERVATION_HOURS,
   MAX_RESERVATION_HOURS,
 } from "../services/settings-service.js";
@@ -13,8 +16,10 @@ const updateSchema = z.object({
     .number()
     .int()
     .min(MIN_RESERVATION_HOURS)
-    .max(MAX_RESERVATION_HOURS),
-}).strict();
+    .max(MAX_RESERVATION_HOURS)
+    .optional(),
+  outOfStockPolicy: z.enum(OUT_OF_STOCK_POLICIES).optional(),
+}).strict().refine((data) => Object.keys(data).length > 0);
 
 const flag = (...names: string[]) => names.every((name) => Boolean(process.env[name]?.trim()));
 
@@ -36,15 +41,28 @@ export async function settingsRoutes(app: FastifyInstance) {
 
     if (!parsed.success) {
       return reply.code(400).send({
-        error: `Le délai doit être un nombre entier entre ${MIN_RESERVATION_HOURS} et ${MAX_RESERVATION_HOURS} heures.`,
+        error: `Réglage invalide. Le délai doit être un nombre entier entre ${MIN_RESERVATION_HOURS} et ${MAX_RESERVATION_HOURS} heures.`,
       });
     }
 
-    const { reservationHours } = parsed.data;
-    await setReservationHours(reservationHours);
-    await auditAs(request, "SETTINGS_UPDATED", "Délai de réservation", `${reservationHours} h`);
+    const { reservationHours, outOfStockPolicy } = parsed.data;
 
-    return { reservationHours };
+    if (reservationHours !== undefined) {
+      await setReservationHours(reservationHours);
+      await auditAs(request, "SETTINGS_UPDATED", "Délai de réservation", `${reservationHours} h`);
+    }
+
+    if (outOfStockPolicy !== undefined) {
+      await setOutOfStockPolicy(outOfStockPolicy);
+      await auditAs(
+        request,
+        "SETTINGS_UPDATED",
+        "Rupture de stock",
+        outOfStockPolicy === "REFUSE" ? "Refus" : "Liste d'attente",
+      );
+    }
+
+    return { reservationHours, outOfStockPolicy };
   });
 
   app.get("/settings", async (request) => {
@@ -52,6 +70,7 @@ export async function settingsRoutes(app: FastifyInstance) {
 
     return {
       reservationHours: await getReservationHours(),
+      outOfStockPolicy: await getOutOfStockPolicy(),
       shop: {
         name: process.env.SHOP_NAME?.trim() || "Tiako dia Tiako",
       },

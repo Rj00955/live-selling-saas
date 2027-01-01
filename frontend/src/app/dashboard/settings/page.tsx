@@ -9,6 +9,7 @@ const appVersion = "1.0";
 
 type SettingsData = {
   reservationHours: number;
+  outOfStockPolicy: "WAITLIST" | "REFUSE";
   shop: { name: string };
   integration: {
     messengerMode: "simulated" | "live";
@@ -84,6 +85,10 @@ export default function SettingsPage() {
   const [hoursError, setHoursError] = useState("");
   const [hoursSuccess, setHoursSuccess] = useState("");
 
+  const [policy, setPolicy] = useState("WAITLIST");
+  const [policyError, setPolicyError] = useState("");
+  const [policySuccess, setPolicySuccess] = useState("");
+
   useEffect(() => {
     let cancelled = false;
 
@@ -94,6 +99,7 @@ export default function SettingsPage() {
         if (!cancelled) {
           setSettings(data);
           setHours(String(data.reservationHours));
+          setPolicy(data.outOfStockPolicy);
         }
       })
       .catch(() => {
@@ -161,6 +167,25 @@ export default function SettingsPage() {
       setHoursError("Serveur injoignable. Réessayez dans un instant.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function savePolicy(next: string) {
+    const previous = policy;
+    setPolicy(next);
+    setPolicyError("");
+    setPolicySuccess("");
+    try {
+      const response = await apiFetch(`${API_URL}/settings`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ outOfStockPolicy: next }),
+      });
+      if (!response.ok) throw new Error();
+      setPolicySuccess("Choix enregistré.");
+    } catch {
+      setPolicy(previous);
+      setPolicyError("Impossible d'enregistrer le choix.");
     }
   }
 
@@ -236,6 +261,23 @@ export default function SettingsPage() {
             </button>
           )}
         </form>
+      </Section>
+
+      <Section title="Rupture de stock" subtitle="Que faire quand un client commande un article qui manque.">
+        <div className="max-w-md space-y-3">
+          {policyError && <Alert variant="error" onClose={() => setPolicyError("")}>{policyError}</Alert>}
+          {policySuccess && <Alert variant="success" onClose={() => setPolicySuccess("")}>{policySuccess}</Alert>}
+
+          <select aria-label="En cas de rupture de stock" value={policy}
+            disabled={!settings || user.role !== "ADMIN"}
+            onChange={(e) => void savePolicy(e.target.value)} className={fieldClass}>
+            <option value="WAITLIST">Mettre le client en liste d&apos;attente</option>
+            <option value="REFUSE">Refuser la commande</option>
+          </select>
+          <p className="text-xs text-[#7B857D]">
+            Les clients déjà en liste d&apos;attente gardent leur place.
+          </p>
+        </div>
       </Section>
 
       <Section title="Intégration Facebook et Messenger" subtitle="État réel de la connexion, relevé sur le serveur.">

@@ -90,6 +90,11 @@ export const MULTIPLE_PRODUCTS_PUBLIC_REPLY =
   "Produit iray isaky ny commentaire azafady. Soraty misaraka ny produit tsirairay.\n" +
   "Un seul produit par commentaire, s'il vous plaît. Aucune commande n'a été créée : merci d'écrire un commentaire pour chaque produit.";
 
+// Réponse publique quand le stock manque et que la liste d'attente est désactivée.
+export const OUT_OF_STOCK_PUBLIC_REPLY =
+  "Lany ny entana: tsy voaray ny commande-nao.\n" +
+  "Rupture de stock : votre commande n'a pas été enregistrée.";
+
 // Message envoyé quand un client de la liste d'attente obtient sa réservation.
 export function buildWaitlistReservationText(data: OrderMessageData): string {
   const [malagasy, french] = buildOrderConfirmationText(data).split("\n\n");
