@@ -103,9 +103,9 @@ export default function SettingsPage() {
         const data = (await response.json()) as SettingsData;
         if (!cancelled) {
           setSettings(data);
-          setHours(String(data.reservationHours));
-          setPolicy(data.outOfStockPolicy);
-          setKeywords(data.purchaseKeywords.join(", "));
+          setHours(String(data.reservationHours ?? 24));
+          setPolicy(data.outOfStockPolicy ?? "WAITLIST");
+          setKeywords((data.purchaseKeywords ?? []).join(", "));
         }
       })
       .catch(() => {
@@ -267,62 +267,68 @@ export default function SettingsPage() {
         <Row label="Nom de la plateforme">Tiako Live</Row>
       </Section>
 
-      <Section title="Réservations" subtitle="Durée pendant laquelle un article reste réservé au client, de 24 à 48 heures.">
-        <form onSubmit={saveHours} className="max-w-md space-y-3">
-          {hoursError && <Alert variant="error" onClose={() => setHoursError("")}>{hoursError}</Alert>}
-          {hoursSuccess && <Alert variant="success" onClose={() => setHoursSuccess("")}>{hoursSuccess}</Alert>}
+      {user.role === "ADMIN" && (
+        <>
+        <Section title="Réservations" subtitle="Durée pendant laquelle un article reste réservé au client, de 24 à 48 heures.">
+          <form onSubmit={saveHours} className="max-w-md space-y-3">
+            {hoursError && <Alert variant="error" onClose={() => setHoursError("")}>{hoursError}</Alert>}
+            {hoursSuccess && <Alert variant="success" onClose={() => setHoursSuccess("")}>{hoursSuccess}</Alert>}
 
-          <input type="number" aria-label="Délai de réservation en heures" min={24} max={48} step={1} required
-            disabled={!settings || user.role !== "ADMIN"}
-            value={hours} onChange={(e) => setHours(e.target.value)} className={fieldClass} />
-          <p className="text-xs text-[#7B857D]">
-            S&apos;applique aux nouvelles réservations. Les réservations en cours gardent leur délai.
-          </p>
+            <input type="number" aria-label="Délai de réservation en heures" min={24} max={48} step={1} required
+              disabled={!settings || user.role !== "ADMIN"}
+              value={hours} onChange={(e) => setHours(e.target.value)} className={fieldClass} />
+            <p className="text-xs text-[#7B857D]">
+              S&apos;applique aux nouvelles réservations. Les réservations en cours gardent leur délai.
+            </p>
 
-          {user.role === "ADMIN" && (
-            <button type="submit" disabled={saving || !settings}
-              className="rounded-lg bg-[#405C49] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#33493a] disabled:opacity-60">
-              {saving ? "Enregistrement…" : "Enregistrer le délai"}
-            </button>
-          )}
-        </form>
-      </Section>
+            {user.role === "ADMIN" && (
+              <button type="submit" disabled={saving || !settings}
+                className="rounded-lg bg-[#405C49] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#33493a] disabled:opacity-60">
+                {saving ? "Enregistrement…" : "Enregistrer le délai"}
+              </button>
+            )}
+          </form>
+        </Section>
 
-      <Section title="Rupture de stock" subtitle="Que faire quand un client commande un article qui manque.">
-        <div className="max-w-md space-y-3">
-          {policyError && <Alert variant="error" onClose={() => setPolicyError("")}>{policyError}</Alert>}
-          {policySuccess && <Alert variant="success" onClose={() => setPolicySuccess("")}>{policySuccess}</Alert>}
+        <Section title="Mots-clés d'achat" subtitle="Mots qui déclenchent une commande, en plus de Haka, JP, Je prends, etc.">
+          <form onSubmit={saveKeywords} className="max-w-md space-y-3">
+            {keywordsError && <Alert variant="error" onClose={() => setKeywordsError("")}>{keywordsError}</Alert>}
+            {keywordsSuccess && <Alert variant="success" onClose={() => setKeywordsSuccess("")}>{keywordsSuccess}</Alert>}
 
-          <select aria-label="En cas de rupture de stock" value={policy}
-            disabled={!settings || user.role !== "ADMIN"}
-            onChange={(e) => void savePolicy(e.target.value)} className={fieldClass}>
-            <option value="WAITLIST">Mettre le client en liste d&apos;attente</option>
-            <option value="REFUSE">Refuser la commande</option>
-          </select>
-          <p className="text-xs text-[#7B857D]">
-            Les clients déjà en liste d&apos;attente gardent leur place.
-          </p>
-        </div>
-      </Section>
+            <input type="text" aria-label="Mots-clés supplémentaires, séparés par des virgules"
+              placeholder="Exemple : mividy, alako" disabled={!settings || user.role !== "ADMIN"}
+              value={keywords} onChange={(e) => setKeywords(e.target.value)} className={fieldClass} />
+            <p className="text-xs text-[#7B857D]">Séparez les mots par des virgules.</p>
 
-      <Section title="Mots-clés d'achat" subtitle="Mots qui déclenchent une commande, en plus de Haka, JP, Je prends, etc.">
-        <form onSubmit={saveKeywords} className="max-w-md space-y-3">
-          {keywordsError && <Alert variant="error" onClose={() => setKeywordsError("")}>{keywordsError}</Alert>}
-          {keywordsSuccess && <Alert variant="success" onClose={() => setKeywordsSuccess("")}>{keywordsSuccess}</Alert>}
+            {user.role === "ADMIN" && (
+              <button type="submit" disabled={!settings}
+                className="rounded-lg bg-[#405C49] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#33493a] disabled:opacity-60">
+                Enregistrer les mots-clés
+              </button>
+            )}
+          </form>
+        </Section>
+        </>
+      )}
 
-          <input type="text" aria-label="Mots-clés supplémentaires, séparés par des virgules"
-            placeholder="Exemple : mividy, alako" disabled={!settings || user.role !== "ADMIN"}
-            value={keywords} onChange={(e) => setKeywords(e.target.value)} className={fieldClass} />
-          <p className="text-xs text-[#7B857D]">Séparez les mots par des virgules.</p>
+      {(user.role === "ADMIN" || user.role === "STOCK_MANAGER") && (
+        <Section title="Rupture de stock" subtitle="Que faire quand un client commande un article qui manque.">
+          <div className="max-w-md space-y-3">
+            {policyError && <Alert variant="error" onClose={() => setPolicyError("")}>{policyError}</Alert>}
+            {policySuccess && <Alert variant="success" onClose={() => setPolicySuccess("")}>{policySuccess}</Alert>}
 
-          {user.role === "ADMIN" && (
-            <button type="submit" disabled={!settings}
-              className="rounded-lg bg-[#405C49] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#33493a] disabled:opacity-60">
-              Enregistrer les mots-clés
-            </button>
-          )}
-        </form>
-      </Section>
+            <select aria-label="En cas de rupture de stock" value={policy}
+              disabled={!settings}
+              onChange={(e) => void savePolicy(e.target.value)} className={fieldClass}>
+              <option value="WAITLIST">Mettre le client en liste d&apos;attente</option>
+              <option value="REFUSE">Refuser la commande</option>
+            </select>
+            <p className="text-xs text-[#7B857D]">
+              Les clients déjà en liste d&apos;attente gardent leur place.
+            </p>
+          </div>
+        </Section>
+      )}
 
       <Section title="Intégration Facebook et Messenger" subtitle="État réel de la connexion, relevé sur le serveur.">
         {loadError && <Alert variant="error">{loadError}</Alert>}

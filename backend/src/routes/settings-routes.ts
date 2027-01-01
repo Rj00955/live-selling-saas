@@ -42,7 +42,7 @@ function databaseName(): string | null {
 // Accessible à tous les rôles connectés (matrice d'accès : "settings").
 // Ne renvoie jamais de secret : seulement des indicateurs "configuré ou non".
 export async function settingsRoutes(app: FastifyInstance) {
-  // Réservé à l'ADMIN : PATCH n'est pas ouvert dans la matrice d'accès.
+  // ADMIN : tous les réglages. Gestionnaire de stock : rupture de stock seulement.
   app.patch("/settings", async (request, reply) => {
     const parsed = updateSchema.safeParse(request.body);
 
@@ -53,6 +53,13 @@ export async function settingsRoutes(app: FastifyInstance) {
     }
 
     const { reservationHours, outOfStockPolicy, purchaseKeywords } = parsed.data;
+
+    if (
+      request.authUser?.role !== "ADMIN" &&
+      (reservationHours !== undefined || purchaseKeywords !== undefined)
+    ) {
+      return reply.code(403).send({ error: "Accès refusé" });
+    }
 
     if (purchaseKeywords !== undefined) {
       await setPurchaseKeywords(purchaseKeywords);
@@ -81,9 +88,14 @@ export async function settingsRoutes(app: FastifyInstance) {
     const isAdmin = request.authUser?.role === "ADMIN";
 
     return {
-      reservationHours: await getReservationHours(),
-      outOfStockPolicy: await getOutOfStockPolicy(),
-      purchaseKeywords: await getPurchaseKeywords(),
+      ...((isAdmin || request.authUser?.role === "STOCK_MANAGER") && {
+        outOfStockPolicy: await getOutOfStockPolicy(),
+      }),
+      // Délai et mots-clés : visibles par l'ADMIN uniquement.
+      ...(isAdmin && {
+        reservationHours: await getReservationHours(),
+        purchaseKeywords: await getPurchaseKeywords(),
+      }),
       shop: {
         name: process.env.SHOP_NAME?.trim() || "Tiako dia Tiako",
       },

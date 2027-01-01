@@ -30,6 +30,9 @@ const POLICY: Record<string, Record<string, UserRole[]>> = {
   },
   settings: {
     GET: ALL,
+    // Le gestionnaire de stock ne peut changer que la rupture de stock
+    // (contrôlé dans la route).
+    PATCH: ["ADMIN", "STOCK_MANAGER"],
   },
 };
 
