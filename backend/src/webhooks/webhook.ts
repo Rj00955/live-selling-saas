@@ -81,6 +81,15 @@ export async function webhookRoutes(app: FastifyInstance) {
               continue;
             }
 
+            // La Page ne peut pas passer commande : on ignore ses propres commentaires.
+            const authorId = String(value.from.id);
+            if (
+              authorId === String(entry.id) ||
+              authorId === process.env.META_PAGE_ID
+            ) {
+              continue;
+            }
+
             const commentId = String(value.comment_id);
             const customerFbId = String(value.from.id);
             const customerName =
