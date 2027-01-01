@@ -1,13 +1,13 @@
 // Mémoire des messages Messenger envoyés ou reçus, pour l'affichage de démo.
 // Elle vit dans le processus : elle est perdue au redémarrage du backend.
 
-export type MessageKind = "CONFIRMATION" | "ACKNOWLEDGEMENT" | "SELLER_ALERT";
+export type MessageKind = "CONFIRMATION" | "ACKNOWLEDGEMENT" | "SELLER_ALERT" | "WAITLIST_REPLY";
 
 export type MessageEntry = {
   id: string;
   at: string;
   kind: MessageKind;
-  orderId: string;
+  orderId: string | null; // null : client en liste d'attente, pas encore de commande
   customerName: string | null;
   // Confirmation et accusé : texte envoyé au client.
   // Alerte vendeur : texte écrit par le client.

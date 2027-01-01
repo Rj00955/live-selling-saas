@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { prisma } from "../config/db.js";
 import { classifyComment } from "../parsers/order-parser.js";
 import { createOrderFromComment } from "../services/order-service.js";
-import { sendOrderConfirmation } from "../services/messenger-reply-service.js";
+import { sendOrderConfirmation, sendWaitlistReply } from "../services/messenger-reply-service.js";
 import { extractInboundMessages } from "../messaging/inbound-messages.js";
 import { handleCustomerReply } from "../services/messenger-conversation-service.js";
 export async function webhookRoutes(app: FastifyInstance) {
@@ -168,6 +168,12 @@ export async function webhookRoutes(app: FastifyInstance) {
                 color,
               } = parsed;
 
+              // Un même événement peut être livré deux fois : ne répondre qu'une fois.
+              const alreadyWaiting = await prisma.waitlistEntry.findUnique({
+                where: { fbCommentId: commentId },
+                select: { id: true },
+              });
+
               const result = await createOrderFromComment({
                 productCode,
                 quantity,
@@ -206,6 +212,15 @@ export async function webhookRoutes(app: FastifyInstance) {
                   { commentId, productCode },
                   "Duplicate comment ignored",
                 );
+              } else if ("waitlisted" in result && result.waitlisted) {
+                req.log.info(
+                  { commentId, productCode, quantity },
+                  "Customer added to waitlist",
+                );
+
+                if (!alreadyWaiting) {
+                  void sendWaitlistReply(commentId, customerName, req.log);
+                }
               } else {
                 req.log.info(
                   {

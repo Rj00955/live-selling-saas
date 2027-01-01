@@ -12,6 +12,8 @@ export type SendResult =
 export interface MessengerClient {
   readonly mode: "simulated" | "live";
   sendPrivateReply(commentId: string, text: string): Promise<SendResult>;
+  // Réponse publique sous le commentaire (autorisation pages_manage_engagement).
+  replyToComment(commentId: string, text: string): Promise<SendResult>;
   // Message direct : possible seulement dans les 24 h qui suivent un message du client.
   sendMessage(recipientId: string, text: string): Promise<SendResult>;
 }
@@ -21,6 +23,10 @@ export class SimulatedMessengerClient implements MessengerClient {
 
   async sendPrivateReply(commentId: string): Promise<SendResult> {
     return { ok: true, messageId: `simulated:${commentId}` };
+  }
+
+  async replyToComment(commentId: string): Promise<SendResult> {
+    return { ok: true, messageId: `simulated:reply:${commentId}` };
   }
 
   async sendMessage(recipientId: string): Promise<SendResult> {
@@ -44,6 +50,10 @@ export class GraphMessengerClient implements MessengerClient {
     });
   }
 
+  async replyToComment(commentId: string, text: string): Promise<SendResult> {
+    return this.post({ message: text }, `${commentId}/comments`);
+  }
+
   async sendMessage(recipientId: string, text: string): Promise<SendResult> {
     return this.post({
       recipient: { id: recipientId },
@@ -52,8 +62,11 @@ export class GraphMessengerClient implements MessengerClient {
     });
   }
 
-  private async post(body: Record<string, unknown>): Promise<SendResult> {
-    const url = `https://graph.facebook.com/${this.apiVersion}/${this.pageId}/messages`;
+  private async post(
+    body: Record<string, unknown>,
+    path = `${this.pageId}/messages`,
+  ): Promise<SendResult> {
+    const url = `https://graph.facebook.com/${this.apiVersion}/${path}`;
 
     try {
       const response = await fetch(url, {
@@ -65,6 +78,7 @@ export class GraphMessengerClient implements MessengerClient {
 
       const data = (await response.json().catch(() => ({}))) as {
         message_id?: string;
+        id?: string;
         error?: { message?: string };
       };
 
@@ -75,7 +89,7 @@ export class GraphMessengerClient implements MessengerClient {
         };
       }
 
-      return { ok: true, messageId: String(data.message_id ?? "") };
+      return { ok: true, messageId: String(data.message_id ?? data.id ?? "") };
     } catch (error) {
       return {
         ok: false,

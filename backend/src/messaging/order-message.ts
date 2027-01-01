@@ -79,6 +79,12 @@ export function buildReplyAcknowledgementText(
   return `${malagasy}\n\n${french}`;
 }
 
+// Réponse publique sous le commentaire d'un client mis en liste d'attente.
+// Visible par tous : ni nom, ni montant.
+export const WAITLIST_PUBLIC_REPLY =
+  "Lany aloha ny entana: ao anaty lisitra fiandrasana ianao. Handefasana hafatra ianao rehefa misy indray.\n" +
+  "Rupture de stock : vous êtes sur la liste d'attente. Vous recevrez un message dès que l'article sera disponible.";
+
 // Message envoyé quand un client de la liste d'attente obtient sa réservation.
 export function buildWaitlistReservationText(data: OrderMessageData): string {
   const [malagasy, french] = buildOrderConfirmationText(data).split("\n\n");

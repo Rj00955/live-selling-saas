@@ -1,7 +1,10 @@
 import type { FastifyBaseLogger } from "fastify";
 import { prisma } from "../config/db.js";
 import { createMessengerClient } from "../messaging/messenger-client.js";
-import { buildOrderConfirmationText } from "../messaging/order-message.js";
+import {
+  buildOrderConfirmationText,
+  WAITLIST_PUBLIC_REPLY,
+} from "../messaging/order-message.js";
 import { recordMessage } from "../messaging/message-log.js";
 
 
@@ -77,5 +80,35 @@ export async function sendOrderConfirmation(
       { error, orderId, commentId },
       "Messenger confirmation failed",
     );
+  }
+}
+
+// Prévient publiquement un client mis en liste d'attente. Le message privé
+// reste ainsi disponible pour le moment où l'article se libère.
+export async function sendWaitlistReply(
+  commentId: string,
+  customerName: string | null,
+  log: FastifyBaseLogger,
+): Promise<void> {
+  try {
+    const result = await messenger.replyToComment(commentId, WAITLIST_PUBLIC_REPLY);
+
+    if (result.ok) {
+      recordMessage({
+        kind: "WAITLIST_REPLY",
+        orderId: null,
+        customerName,
+        text: WAITLIST_PUBLIC_REPLY,
+        mode: messenger.mode,
+      });
+      log.info({ commentId, mode: messenger.mode }, "Waitlist public reply sent");
+    } else {
+      log.warn(
+        { commentId, mode: messenger.mode, reason: result.reason },
+        "Waitlist public reply not sent",
+      );
+    }
+  } catch (error) {
+    log.error({ error, commentId }, "Waitlist public reply failed");
   }
 }

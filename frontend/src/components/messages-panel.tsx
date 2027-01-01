@@ -6,8 +6,8 @@ import { API_URL, apiFetch } from "../lib/api";
 interface MessageEntry {
   id: string;
   at: string;
-  kind: "CONFIRMATION" | "ACKNOWLEDGEMENT" | "SELLER_ALERT";
-  orderId: string;
+  kind: "CONFIRMATION" | "ACKNOWLEDGEMENT" | "SELLER_ALERT" | "WAITLIST_REPLY";
+  orderId: string | null;
   customerName: string | null;
   text: string;
   mode: "simulated" | "live";
@@ -24,6 +24,10 @@ const kinds: Record<
   ACKNOWLEDGEMENT: {
     label: "Message d'attente envoyé",
     className: "bg-blue-100 text-blue-700",
+  },
+  WAITLIST_REPLY: {
+    label: "Réponse publique : liste d'attente",
+    className: "bg-gray-100 text-gray-700",
   },
   SELLER_ALERT: {
     label: "Alerte vendeur : le client a répondu",
@@ -122,7 +126,7 @@ export function MessagesPanel() {
                   {message.customerName || "Client Facebook"}
                 </span>
                 <span className="text-xs text-[#7B857D]">
-                  #{message.orderId.slice(0, 8)} ·{" "}
+                  {message.orderId && `#${message.orderId.slice(0, 8)} · `}
                   {new Date(message.at).toLocaleTimeString("fr-FR")}
                 </span>
               </div>
