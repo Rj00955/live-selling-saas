@@ -17,6 +17,7 @@ import { userRoutes } from "./routes/user-routes.js";
 import { supervisionRoutes } from "./routes/supervision-routes.js";
 import { settingsRoutes } from "./routes/settings-routes.js";
 import { registerMetrics } from "./monitoring/metrics.js";
+import { startWaitlistNotificationJob } from "./services/waitlist-notification-service.js";
 
 const app = Fastify({ logger: true });
 
@@ -24,8 +25,11 @@ const stopReservationExpirationJob =
 
   startReservationExpirationJob();
 
+const stopWaitlistNotificationJob = startWaitlistNotificationJob(app.log);
+
 app.addHook("onClose", async () => {
   stopReservationExpirationJob();
+  stopWaitlistNotificationJob();
 });
 
 

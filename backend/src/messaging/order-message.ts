@@ -78,3 +78,10 @@ export function buildReplyAcknowledgementText(
 
   return `${malagasy}\n\n${french}`;
 }
+
+// Message envoyé quand un client de la liste d'attente obtient sa réservation.
+export function buildWaitlistReservationText(data: OrderMessageData): string {
+  const [malagasy, french] = buildOrderConfirmationText(data).split("\n\n");
+
+  return `Vaovao tsara: misy indray ny entana nandrasanao! ${malagasy}\n\nBonne nouvelle : l'article que vous attendiez est disponible ! ${french}`;
+}
