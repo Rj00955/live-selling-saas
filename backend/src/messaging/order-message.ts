@@ -85,6 +85,11 @@ export const WAITLIST_PUBLIC_REPLY =
   "Lany aloha ny entana: ao anaty lisitra fiandrasana ianao. Handefasana hafatra ianao rehefa misy indray.\n" +
   "Rupture de stock : vous êtes sur la liste d'attente. Vous recevrez un message dès que l'article sera disponible.";
 
+// Réponse publique quand un commentaire demande plusieurs produits.
+export const MULTIPLE_PRODUCTS_PUBLIC_REPLY =
+  "Produit iray isaky ny commentaire azafady. Soraty misaraka ny produit tsirairay.\n" +
+  "Un seul produit par commentaire, s'il vous plaît. Aucune commande n'a été créée : merci d'écrire un commentaire pour chaque produit.";
+
 // Message envoyé quand un client de la liste d'attente obtient sa réservation.
 export function buildWaitlistReservationText(data: OrderMessageData): string {
   const [malagasy, french] = buildOrderConfirmationText(data).split("\n\n");

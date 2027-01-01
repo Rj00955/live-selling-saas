@@ -3,6 +3,7 @@ export type CommentIntent =
   | "PURCHASE"
   | "PURCHASE_INCOMPLETE"
   | "INVALID_QUANTITY"
+  | "MULTIPLE_PRODUCTS"
   | "PRICE"
   | "AVAILABILITY"
   | "VARIANT"
@@ -168,6 +169,16 @@ export function classifyComment(message: string): ParsedComment {
   const purchaseIntent =
   /\b(JE PRENDS|JE PREND|JP|MAKA\s+(?:\d+\s+)?AHO|ALAINA|HAKA|OMEO|RAISO|RESERVE|RESERVER|COMMANDE|COMMANDER|ACHETE|ACHETER)\b/.test(text);
    
+  // Plusieurs produits différents : aucune commande, le client doit
+  // écrire un commentaire par produit.
+  const productCodes = new Set(
+    text.match(/(?<![A-Z0-9])[A-Z][A-Z0-9]*\d+(?![A-Z0-9])/g),
+  );
+
+  if (purchaseIntent && productCodes.size > 1) {
+    return result("MULTIPLE_PRODUCTS");
+  }
+
       if (purchaseIntent && productCode) {
     return validQuantity
       ? result("PURCHASE")

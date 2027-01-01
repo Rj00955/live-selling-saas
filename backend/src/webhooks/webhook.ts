@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { prisma } from "../config/db.js";
 import { classifyComment } from "../parsers/order-parser.js";
 import { createOrderFromComment } from "../services/order-service.js";
-import { sendOrderConfirmation, sendWaitlistReply } from "../services/messenger-reply-service.js";
+import { sendOrderConfirmation, sendWaitlistReply, sendMultipleProductsReply } from "../services/messenger-reply-service.js";
 import { extractInboundMessages } from "../messaging/inbound-messages.js";
 import { handleCustomerReply } from "../services/messenger-conversation-service.js";
 export async function webhookRoutes(app: FastifyInstance) {
@@ -113,6 +113,12 @@ export async function webhookRoutes(app: FastifyInstance) {
                 },
               });
 
+              // Meta peut livrer deux fois le même commentaire.
+              const alreadySeen = await prisma.comment.findUnique({
+                where: { fbCommentId: commentId },
+                select: { id: true },
+              });
+
               // Enregistrer le commentaire et le relier au client
               await prisma.comment.upsert({
                 where: {
@@ -143,6 +149,17 @@ export async function webhookRoutes(app: FastifyInstance) {
                   },
                   "Invalid quantity detected: order not created",
                 );
+                continue;
+              }
+
+              if (parsed.intent === "MULTIPLE_PRODUCTS") {
+                req.log.info(
+                  { commentId, message },
+                  "Several products in one comment: order not created",
+                );
+                if (!alreadySeen) {
+                  void sendMultipleProductsReply(commentId, customerName, req.log);
+                }
                 continue;
               }
 

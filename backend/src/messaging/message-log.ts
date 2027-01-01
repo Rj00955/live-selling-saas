@@ -1,7 +1,7 @@
 // Mémoire des messages Messenger envoyés ou reçus, pour l'affichage de démo.
 // Elle vit dans le processus : elle est perdue au redémarrage du backend.
 
-export type MessageKind = "CONFIRMATION" | "ACKNOWLEDGEMENT" | "SELLER_ALERT" | "WAITLIST_REPLY";
+export type MessageKind = "CONFIRMATION" | "ACKNOWLEDGEMENT" | "SELLER_ALERT" | "WAITLIST_REPLY" | "MULTIPLE_PRODUCTS_REPLY";
 
 export type MessageEntry = {
   id: string;

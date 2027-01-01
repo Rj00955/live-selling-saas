@@ -275,3 +275,19 @@ test("Haka 2 PS03 42 : quantité 2", () => {
   assert.equal(result.quantity, 2);
   assert.equal(result.size, "42");
 });
+
+test("Haka PS03 et TT03 donne MULTIPLE_PRODUCTS", () => {
+  assert.equal(classifyComment("Haka PS03 et TT03").intent, "MULTIPLE_PRODUCTS");
+});
+
+test("JP A1, B2 donne MULTIPLE_PRODUCTS", () => {
+  assert.equal(classifyComment("JP A1, B2").intent, "MULTIPLE_PRODUCTS");
+});
+
+test("Haka A1 A1 donne PURCHASE", () => {
+  assert.equal(classifyComment("Haka A1 A1").intent, "PURCHASE");
+});
+
+test("Haka A1 2XL donne PURCHASE", () => {
+  assert.equal(classifyComment("Haka A1 2XL").intent, "PURCHASE");
+});

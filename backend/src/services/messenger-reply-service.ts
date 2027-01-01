@@ -4,6 +4,7 @@ import { createMessengerClient } from "../messaging/messenger-client.js";
 import {
   buildOrderConfirmationText,
   WAITLIST_PUBLIC_REPLY,
+  MULTIPLE_PRODUCTS_PUBLIC_REPLY,
 } from "../messaging/order-message.js";
 import { recordMessage } from "../messaging/message-log.js";
 
@@ -83,32 +84,50 @@ export async function sendOrderConfirmation(
   }
 }
 
-// Prévient publiquement un client mis en liste d'attente. Le message privé
-// reste ainsi disponible pour le moment où l'article se libère.
-export async function sendWaitlistReply(
+// Réponse publique sous un commentaire. Elle laisse le message privé
+// disponible pour plus tard.
+async function sendPublicReply(
+  kind: "WAITLIST_REPLY" | "MULTIPLE_PRODUCTS_REPLY",
+  text: string,
   commentId: string,
   customerName: string | null,
   log: FastifyBaseLogger,
 ): Promise<void> {
   try {
-    const result = await messenger.replyToComment(commentId, WAITLIST_PUBLIC_REPLY);
+    const result = await messenger.replyToComment(commentId, text);
 
     if (result.ok) {
       recordMessage({
-        kind: "WAITLIST_REPLY",
+        kind,
         orderId: null,
         customerName,
-        text: WAITLIST_PUBLIC_REPLY,
+        text,
         mode: messenger.mode,
       });
-      log.info({ commentId, mode: messenger.mode }, "Waitlist public reply sent");
+      log.info({ commentId, kind, mode: messenger.mode }, "Public reply sent");
     } else {
       log.warn(
-        { commentId, mode: messenger.mode, reason: result.reason },
-        "Waitlist public reply not sent",
+        { commentId, kind, mode: messenger.mode, reason: result.reason },
+        "Public reply not sent",
       );
     }
   } catch (error) {
-    log.error({ error, commentId }, "Waitlist public reply failed");
+    log.error({ error, commentId, kind }, "Public reply failed");
   }
+}
+
+export function sendWaitlistReply(
+  commentId: string,
+  customerName: string | null,
+  log: FastifyBaseLogger,
+) {
+  return sendPublicReply("WAITLIST_REPLY", WAITLIST_PUBLIC_REPLY, commentId, customerName, log);
+}
+
+export function sendMultipleProductsReply(
+  commentId: string,
+  customerName: string | null,
+  log: FastifyBaseLogger,
+) {
+  return sendPublicReply("MULTIPLE_PRODUCTS_REPLY", MULTIPLE_PRODUCTS_PUBLIC_REPLY, commentId, customerName, log);
 }
