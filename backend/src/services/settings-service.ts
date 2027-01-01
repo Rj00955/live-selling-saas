@@ -50,3 +50,24 @@ export async function setOutOfStockPolicy(policy: OutOfStockPolicy): Promise<voi
     create: { key: OUT_OF_STOCK_KEY, value: policy },
   });
 }
+
+const PURCHASE_KEYWORDS_KEY = "purchaseKeywords";
+
+// Mots d'achat ajoutés par le vendeur, en plus des mots intégrés.
+export async function getPurchaseKeywords(): Promise<string[]> {
+  const setting = await prisma.shopSetting.findUnique({
+    where: { key: PURCHASE_KEYWORDS_KEY },
+  });
+
+  return setting?.value ? setting.value.split(",") : [];
+}
+
+export async function setPurchaseKeywords(keywords: string[]): Promise<void> {
+  const value = [...new Set(keywords)].join(",");
+
+  await prisma.shopSetting.upsert({
+    where: { key: PURCHASE_KEYWORDS_KEY },
+    update: { value },
+    create: { key: PURCHASE_KEYWORDS_KEY, value },
+  });
+}

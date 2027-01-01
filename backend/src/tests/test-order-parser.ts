@@ -291,3 +291,10 @@ test("Haka A1 A1 donne PURCHASE", () => {
 test("Haka A1 2XL donne PURCHASE", () => {
   assert.equal(classifyComment("Haka A1 2XL").intent, "PURCHASE");
 });
+
+test("Un mot-clé ajouté par le vendeur déclenche un achat", () => {
+  assert.notEqual(classifyComment("Mividy A1").intent, "PURCHASE");
+  assert.equal(classifyComment("Mividy A1", ["mividy"]).intent, "PURCHASE");
+  assert.equal(classifyComment("Mividyko A1", ["mividy"]).intent, "UNCLEAR");
+  assert.equal(classifyComment("Tsy haka A1", ["haka"]).intent, "CANCEL");
+});

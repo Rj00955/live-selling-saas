@@ -7,6 +7,8 @@ import {
   getOutOfStockPolicy,
   setOutOfStockPolicy,
   OUT_OF_STOCK_POLICIES,
+  getPurchaseKeywords,
+  setPurchaseKeywords,
   MIN_RESERVATION_HOURS,
   MAX_RESERVATION_HOURS,
 } from "../services/settings-service.js";
@@ -19,6 +21,11 @@ const updateSchema = z.object({
     .max(MAX_RESERVATION_HOURS)
     .optional(),
   outOfStockPolicy: z.enum(OUT_OF_STOCK_POLICIES).optional(),
+  // Lettres, espaces et apostrophes : un chiffre pourrait imiter un code produit.
+  purchaseKeywords: z
+    .array(z.string().trim().min(2).max(30).regex(/^[\p{L}' -]+$/u))
+    .max(20)
+    .optional(),
 }).strict().refine((data) => Object.keys(data).length > 0);
 
 const flag = (...names: string[]) => names.every((name) => Boolean(process.env[name]?.trim()));
@@ -45,7 +52,12 @@ export async function settingsRoutes(app: FastifyInstance) {
       });
     }
 
-    const { reservationHours, outOfStockPolicy } = parsed.data;
+    const { reservationHours, outOfStockPolicy, purchaseKeywords } = parsed.data;
+
+    if (purchaseKeywords !== undefined) {
+      await setPurchaseKeywords(purchaseKeywords);
+      await auditAs(request, "SETTINGS_UPDATED", "Mots-clés d'achat", purchaseKeywords.join(", "));
+    }
 
     if (reservationHours !== undefined) {
       await setReservationHours(reservationHours);
@@ -62,7 +74,7 @@ export async function settingsRoutes(app: FastifyInstance) {
       );
     }
 
-    return { reservationHours, outOfStockPolicy };
+    return { reservationHours, outOfStockPolicy, purchaseKeywords };
   });
 
   app.get("/settings", async (request) => {
@@ -71,6 +83,7 @@ export async function settingsRoutes(app: FastifyInstance) {
     return {
       reservationHours: await getReservationHours(),
       outOfStockPolicy: await getOutOfStockPolicy(),
+      purchaseKeywords: await getPurchaseKeywords(),
       shop: {
         name: process.env.SHOP_NAME?.trim() || "Tiako dia Tiako",
       },

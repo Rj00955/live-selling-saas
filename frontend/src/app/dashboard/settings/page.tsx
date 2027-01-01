@@ -10,6 +10,7 @@ const appVersion = "1.0";
 type SettingsData = {
   reservationHours: number;
   outOfStockPolicy: "WAITLIST" | "REFUSE";
+  purchaseKeywords: string[];
   shop: { name: string };
   integration: {
     messengerMode: "simulated" | "live";
@@ -89,6 +90,10 @@ export default function SettingsPage() {
   const [policyError, setPolicyError] = useState("");
   const [policySuccess, setPolicySuccess] = useState("");
 
+  const [keywords, setKeywords] = useState("");
+  const [keywordsError, setKeywordsError] = useState("");
+  const [keywordsSuccess, setKeywordsSuccess] = useState("");
+
   useEffect(() => {
     let cancelled = false;
 
@@ -100,6 +105,7 @@ export default function SettingsPage() {
           setSettings(data);
           setHours(String(data.reservationHours));
           setPolicy(data.outOfStockPolicy);
+          setKeywords(data.purchaseKeywords.join(", "));
         }
       })
       .catch(() => {
@@ -186,6 +192,25 @@ export default function SettingsPage() {
     } catch {
       setPolicy(previous);
       setPolicyError("Impossible d'enregistrer le choix.");
+    }
+  }
+
+  async function saveKeywords(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setKeywordsError("");
+    setKeywordsSuccess("");
+    const list = keywords.split(",").map((word) => word.trim()).filter(Boolean);
+
+    try {
+      const response = await apiFetch(`${API_URL}/settings`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ purchaseKeywords: list }),
+      });
+      if (!response.ok) throw new Error();
+      setKeywordsSuccess("Mots-clés enregistrés.");
+    } catch {
+      setKeywordsError("Enregistrement impossible. 20 mots au maximum, de 2 à 30 lettres, sans chiffres.");
     }
   }
 
@@ -278,6 +303,25 @@ export default function SettingsPage() {
             Les clients déjà en liste d&apos;attente gardent leur place.
           </p>
         </div>
+      </Section>
+
+      <Section title="Mots-clés d'achat" subtitle="Mots qui déclenchent une commande, en plus de Haka, JP, Je prends, etc.">
+        <form onSubmit={saveKeywords} className="max-w-md space-y-3">
+          {keywordsError && <Alert variant="error" onClose={() => setKeywordsError("")}>{keywordsError}</Alert>}
+          {keywordsSuccess && <Alert variant="success" onClose={() => setKeywordsSuccess("")}>{keywordsSuccess}</Alert>}
+
+          <input type="text" aria-label="Mots-clés supplémentaires, séparés par des virgules"
+            placeholder="Exemple : mividy, alako" disabled={!settings || user.role !== "ADMIN"}
+            value={keywords} onChange={(e) => setKeywords(e.target.value)} className={fieldClass} />
+          <p className="text-xs text-[#7B857D]">Séparez les mots par des virgules.</p>
+
+          {user.role === "ADMIN" && (
+            <button type="submit" disabled={!settings}
+              className="rounded-lg bg-[#405C49] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#33493a] disabled:opacity-60">
+              Enregistrer les mots-clés
+            </button>
+          )}
+        </form>
       </Section>
 
       <Section title="Intégration Facebook et Messenger" subtitle="État réel de la connexion, relevé sur le serveur.">

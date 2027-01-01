@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import crypto from "node:crypto";
 import { prisma } from "../config/db.js";
 import { classifyComment } from "../parsers/order-parser.js";
+import { getPurchaseKeywords } from "../services/settings-service.js";
 import { createOrderFromComment } from "../services/order-service.js";
 import { sendOrderConfirmation, sendWaitlistReply, sendMultipleProductsReply, sendOutOfStockReply } from "../services/messenger-reply-service.js";
 import { extractInboundMessages } from "../messaging/inbound-messages.js";
@@ -138,7 +139,7 @@ export async function webhookRoutes(app: FastifyInstance) {
                 },
               });
 
-              const parsed = classifyComment(message);
+              const parsed = classifyComment(message, await getPurchaseKeywords());
 
               if (parsed.intent === "INVALID_QUANTITY") {
                 req.log.warn(

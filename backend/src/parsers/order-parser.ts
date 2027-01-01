@@ -98,12 +98,29 @@ function extractColor(text: string): string | null {
   return null;
 }
 
-export function classifyComment(message: string): ParsedComment {
-  const text = message
+function normalizeText(value: string): string {
+  return value
     .toUpperCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .trim();
+}
+
+// Mot d'achat ajouté par le vendeur, cherché comme un mot entier.
+function containsKeyword(text: string, keyword: string): boolean {
+  const escaped = normalizeText(keyword).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  return (
+    escaped !== "" &&
+    new RegExp(`(?<![A-Z0-9])${escaped}(?![A-Z0-9])`).test(text)
+  );
+}
+
+export function classifyComment(
+  message: string,
+  extraKeywords: string[] = [],
+): ParsedComment {
+  const text = normalizeText(message);
 
   const codeMatch = text.match(
   /(?:^|[\s#])([A-Z][A-Z0-9]*\d+)(?=$|[\s.,!?])/,
@@ -167,7 +184,8 @@ export function classifyComment(message: string): ParsedComment {
   }
 
   const purchaseIntent =
-  /\b(JE PRENDS|JE PREND|JP|MAKA\s+(?:\d+\s+)?AHO|ALAINA|HAKA|OMEO|RAISO|RESERVE|RESERVER|COMMANDE|COMMANDER|ACHETE|ACHETER)\b/.test(text);
+  /\b(JE PRENDS|JE PREND|JP|MAKA\s+(?:\d+\s+)?AHO|ALAINA|HAKA|OMEO|RAISO|RESERVE|RESERVER|COMMANDE|COMMANDER|ACHETE|ACHETER)\b/.test(text) ||
+    extraKeywords.some((keyword) => containsKeyword(text, keyword));
    
   // Plusieurs produits différents : aucune commande, le client doit
   // écrire un commentaire par produit.
