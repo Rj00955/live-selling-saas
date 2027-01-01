@@ -155,6 +155,21 @@ export async function createOrderFromComment(input: CreateOrderInput) {
         }
       }
 
+      // File d'attente stricte : tant que des clients attendent ce produit
+      // (ou cette variante), un nouveau client se place derrière eux.
+      // L'erreur annule la transaction, donc le stock retiré plus haut.
+      const waitingCount = await tx.waitlistEntry.count({
+        where: {
+          productId: product.id,
+          productVariantId,
+          status: "WAITING",
+        },
+      });
+
+      if (waitingCount > 0) {
+        throw new Error("INSUFFICIENT_STOCK");
+      }
+
       const reservationExpiresAt = new Date(
         Date.now() + RESERVATION_HOURS * 60 * 60 * 1000,
       );
