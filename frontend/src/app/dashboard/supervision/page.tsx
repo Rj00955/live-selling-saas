@@ -58,6 +58,8 @@ const actionLabels: Record<string, string> = {
   ORDER_CANCELLED: "Commande annulée",
   RESERVATIONS_EXPIRED: "Réservations expirées",
   SETTINGS_UPDATED: "Paramètre modifié",
+  ORDER_PAID: "Commande payée",
+  ORDER_SHIPPED: "Commande expédiée",
 };
 
 const statusStyle: Record<Level, { label: string; dot: string }> = {

@@ -19,6 +19,7 @@ interface Order {
   customerFbId: string;
   customerName?: string | null;
   createdAt: string;
+  shippedAt?: string | null;
   product?: {
     code: string;
     name: string;
@@ -33,13 +34,48 @@ interface OrdersResponse {
   message?: string;
 }
 
-type OrderAction = "confirm" | "cancel";
+type OrderAction = "confirm" | "cancel" | "pay" | "ship";
+
+const actionTexts: Record<
+  OrderAction,
+  { verb: string; done: string; title: string; button: string }
+> = {
+  confirm: {
+    verb: "confirmer",
+    done: "Commande confirmée avec succès.",
+    title: "Confirmer cette commande ?",
+    button: "Confirmer la commande",
+  },
+  cancel: {
+    verb: "annuler",
+    done: "Commande annulée avec succès. Le stock a été restauré si nécessaire.",
+    title: "Annuler cette commande ?",
+    button: "Annuler la commande",
+  },
+  pay: {
+    verb: "marquer payée",
+    done: "Commande marquée comme payée.",
+    title: "Le paiement est-il bien reçu ?",
+    button: "Marquer payée",
+  },
+  ship: {
+    verb: "expédier",
+    done: "Expédition validée.",
+    title: "Valider l'expédition ?",
+    button: "Valider l'expédition",
+  },
+};
+
+// Une commande expédiée reste payée en base ; l'écran la distingue.
+const displayStatus = (order: Order) =>
+  order.shippedAt ? "SHIPPED" : order.status.toUpperCase();
 
 const filters = [
   { value: "ALL", label: "Toutes" },
   { value: "PENDING", label: "En attente" },
   { value: "CONFIRMED", label: "Confirmées" },
   { value: "PAID", label: "Payées" },
+  { value: "SHIPPED", label: "Expédiées" },
   { value: "CANCELLED", label: "Annulées" },
 ];
 
@@ -124,7 +160,7 @@ export default function OrdersPage() {
   }, []);
 
   const updateOrder = async (order: Order, action: OrderAction) => {
-    const actionLabel = action === "confirm" ? "confirmer" : "annuler";
+    const actionLabel = actionTexts[action].verb;
 
     setProcessingId(order.id);
     setError("");
@@ -152,11 +188,7 @@ export default function OrdersPage() {
         );
       }
 
-      setSuccess(
-        action === "confirm"
-          ? "Commande confirmée avec succès."
-          : "Commande annulée avec succès. Le stock a été restauré si nécessaire."
-      );
+      setSuccess(actionTexts[action].done);
 
       await fetchOrders();
     } catch (err) {
@@ -222,6 +254,11 @@ export default function OrdersPage() {
           label: "Payée",
           className: "bg-blue-100 text-blue-700",
         };
+      case "SHIPPED":
+        return {
+          label: "Expédiée",
+          className: "bg-purple-100 text-purple-700",
+        };
       case "CANCELLED":
         return {
           label: "Annulée",
@@ -255,7 +292,7 @@ export default function OrdersPage() {
     filter === "ALL"
       ? orders
       : orders.filter(
-          (order) => order.status.toUpperCase() === filter
+          (order) => displayStatus(order) === filter
         );
 
   const totalConfirmed = orders
@@ -422,7 +459,13 @@ export default function OrdersPage() {
 
               <tbody className="divide-y divide-[#E5E9E4]">
                 {filteredOrders.map((order) => {
-                  const status = getStatus(order.status);
+                  const status = getStatus(displayStatus(order));
+                  const nextAction: OrderAction | null =
+                    displayStatus(order) === "CONFIRMED"
+                      ? "pay"
+                      : displayStatus(order) === "PAID"
+                        ? "ship"
+                        : null;
                   const pending =
                     order.status.toUpperCase() === "PENDING";
 
@@ -514,6 +557,22 @@ export default function OrdersPage() {
                               Annuler
                             </button>
                           </div>
+                        ) : nextAction && canManageOrders ? (
+                          <div className="flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPendingAction({ order, action: nextAction })
+                              }
+                              disabled={processingId === order.id}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#405C49] px-3 py-2 text-xs font-medium text-white transition hover:bg-[#314938] disabled:opacity-50"
+                            >
+                              <Check aria-hidden className="h-3.5 w-3.5" />
+                              {processingId === order.id
+                                ? "..."
+                                : actionTexts[nextAction].button}
+                            </button>
+                          </div>
                         ) : (
                           <div className="text-right text-xs text-[#7B857D]">
                             {pending ? "Lecture seule" : "Aucune action"}
@@ -535,22 +594,16 @@ export default function OrdersPage() {
 
       <p className="text-xs leading-relaxed text-[#7B857D]">
         {cancelledCount} commande(s) annulée(s) et {paidCount} commande(s)
-        payée(s). La confirmation et l&apos;annulation sont réservées aux
-        commandes en attente.
+        payée(s). Les actions sont réservées au vendeur et à
+        l&apos;administrateur.
       </p>
 
       <ConfirmDialog
         open={pendingAction !== null}
         variant={isCancelDialog ? "danger" : "default"}
-        title={
-          isCancelDialog
-            ? "Annuler cette commande ?"
-            : "Confirmer cette commande ?"
-        }
+        title={actionTexts[pendingAction?.action ?? "confirm"].title}
         message={dialogMessage}
-        confirmLabel={
-          isCancelDialog ? "Annuler la commande" : "Confirmer la commande"
-        }
+        confirmLabel={actionTexts[pendingAction?.action ?? "confirm"].button}
         onConfirm={() => void runPendingAction()}
         onCancel={closeDialog}
       />

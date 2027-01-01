@@ -2,8 +2,9 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { prisma } from "../config/db.js";
-import { confirmOrder, cancelOrder } from "../services/order-service.js";
+import { confirmOrder, cancelOrder, markOrderPaid, shipOrder } from "../services/order-service.js";
 import { auditAs } from "../monitoring/audit.js";
+import { sendShipmentMessage } from "../services/messenger-reply-service.js";
 
 const orderParamsSchema = z.object({
   id: z.string().min(1, "Identifiant de commande invalide."),
@@ -121,6 +122,32 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
 
       await auditAs(request, "ORDER_CANCELLED", parsed.data.id);
 
+      return reply.code(200).send(result);
+    }
+  );
+
+  // Marquer une commande comme payée
+  app.patch<{ Params: { id: string } }>(
+    "/orders/:id/pay",
+    async (request, reply) => {
+      const result = await markOrderPaid(request.params.id);
+      if (!result.success) return reply.code(409).send(result);
+
+      await auditAs(request, "ORDER_PAID", request.params.id);
+      return reply.code(200).send(result);
+    }
+  );
+
+  // Valider l'expédition et prévenir le client
+  app.patch<{ Params: { id: string } }>(
+    "/orders/:id/ship",
+    async (request, reply) => {
+      const result = await shipOrder(request.params.id);
+      if (!result.success) return reply.code(409).send(result);
+
+      await auditAs(request, "ORDER_SHIPPED", request.params.id);
+      // En arrière-plan : un échec d'envoi n'annule pas l'expédition.
+      void sendShipmentMessage(request.params.id, request.log);
       return reply.code(200).send(result);
     }
   );

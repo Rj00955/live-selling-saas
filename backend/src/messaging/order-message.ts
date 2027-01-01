@@ -95,6 +95,21 @@ export const OUT_OF_STOCK_PUBLIC_REPLY =
   "Lany ny entana: tsy voaray ny commande-nao.\n" +
   "Rupture de stock : votre commande n'a pas été enregistrée.";
 
+// Message envoyé quand le vendeur valide l'expédition.
+export function buildShipmentText(
+  customerName: string | null,
+  quantity: number,
+  productName: string,
+): string {
+  const name = customerName?.trim();
+  const item = `${quantity} x ${productName}`;
+
+  return (
+    `${name ? `Salama ${name}!` : "Salama!"} Efa nalefa ny entanao: ${item}.\n\n` +
+    `${name ? `Bonjour ${name} !` : "Bonjour !"} Votre colis est expédié : ${item}.`
+  );
+}
+
 // Message envoyé quand un client de la liste d'attente obtient sa réservation.
 export function buildWaitlistReservationText(data: OrderMessageData): string {
   const [malagasy, french] = buildOrderConfirmationText(data).split("\n\n");

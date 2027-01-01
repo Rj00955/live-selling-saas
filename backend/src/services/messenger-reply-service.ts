@@ -3,6 +3,7 @@ import { prisma } from "../config/db.js";
 import { createMessengerClient } from "../messaging/messenger-client.js";
 import {
   buildOrderConfirmationText,
+  buildShipmentText,
   WAITLIST_PUBLIC_REPLY,
   MULTIPLE_PRODUCTS_PUBLIC_REPLY,
   OUT_OF_STOCK_PUBLIC_REPLY,
@@ -139,4 +140,36 @@ export function sendOutOfStockReply(
   log: FastifyBaseLogger,
 ) {
   return sendPublicReply("OUT_OF_STOCK_REPLY", OUT_OF_STOCK_PUBLIC_REPLY, commentId, customerName, log);
+}
+
+// Message direct : en réel, Meta ne l'accepte que dans les 24 h qui suivent
+// un message du client (la réponse privée au commentaire est déjà utilisée).
+export async function sendShipmentMessage(
+  orderId: string,
+  log: FastifyBaseLogger,
+): Promise<void> {
+  try {
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: { product: { select: { name: true } } },
+    });
+    if (!order) return;
+
+    const text = buildShipmentText(order.customerName, order.quantity, order.product.name);
+    const result = await messenger.sendMessage(order.customerFbId, text);
+
+    if (result.ok) {
+      recordMessage({
+        kind: "SHIPMENT",
+        orderId,
+        customerName: order.customerName,
+        text,
+        mode: messenger.mode,
+      });
+    } else {
+      log.warn({ orderId, reason: result.reason }, "Shipment message not sent");
+    }
+  } catch (error) {
+    log.error({ error, orderId }, "Shipment message failed");
+  }
 }

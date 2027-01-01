@@ -100,6 +100,7 @@ model Order {
   reservationHours     Int       @default(24)
   reservationExpiresAt DateTime?
   stockReleasedAt      DateTime?
+  shippedAt            DateTime?
   waitlistEntry      WaitlistEntry?
   customerId String?
 

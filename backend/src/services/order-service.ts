@@ -461,3 +461,33 @@ await reserveWaitingEntriesTx(
     };
   });
 }
+
+// Paiement constaté par le vendeur : CONFIRMED -> PAID.
+export async function markOrderPaid(orderId: string) {
+  const updated = await prisma.order.updateMany({
+    where: { id: orderId, status: "CONFIRMED" },
+    data: { status: "PAID" },
+  });
+
+  return updated.count === 1
+    ? { success: true, message: "Commande marquée comme payée." }
+    : {
+        success: false,
+        message: "Seules les commandes confirmées peuvent être marquées payées.",
+      };
+}
+
+// Expédition : uniquement une commande payée et pas encore expédiée.
+export async function shipOrder(orderId: string) {
+  const updated = await prisma.order.updateMany({
+    where: { id: orderId, status: "PAID", shippedAt: null },
+    data: { shippedAt: new Date() },
+  });
+
+  return updated.count === 1
+    ? { success: true, message: "Expédition validée." }
+    : {
+        success: false,
+        message: "Seules les commandes payées et non expédiées peuvent être expédiées.",
+      };
+}
