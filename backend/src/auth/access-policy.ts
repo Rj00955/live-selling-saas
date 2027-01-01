@@ -16,6 +16,9 @@ const POLICY: Record<string, Record<string, UserRole[]>> = {
     GET: ALL,
     PATCH: ["ADMIN", "SELLER"],
   },
+  waitlist: {
+    GET: ALL,
+  },
   customers: {
     GET: ["ADMIN", "SELLER"],
   },

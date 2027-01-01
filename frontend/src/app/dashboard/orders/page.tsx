@@ -5,6 +5,7 @@ import { Check, ClipboardList, RefreshCw, X } from "lucide-react";
 import { apiFetch } from "../../../lib/api";
 import { useAuth } from "../../../components/auth-provider";
 import { MessagesPanel } from "../../../components/messages-panel";
+import { WaitlistPanel } from "../../../components/waitlist-panel";
 import { Alert } from "../../../components/alert";
 import { ConfirmDialog } from "../../../components/confirm-dialog";
 
@@ -49,6 +50,8 @@ export default function OrdersPage() {
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshedAt, setRefreshedAt] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [processingId, setProcessingId] = useState<string | null>(null);
@@ -163,6 +166,14 @@ export default function OrdersPage() {
     } finally {
       setProcessingId(null);
     }
+  };
+
+  const refresh = async () => {
+    setRefreshing(true);
+    setRefreshedAt("");
+    await fetchOrders();
+    setRefreshedAt(new Date().toLocaleTimeString("fr-FR"));
+    setRefreshing(false);
   };
 
   const closeDialog = useCallback(() => setPendingAction(null), []);
@@ -287,15 +298,15 @@ export default function OrdersPage() {
 
         <button
           type="button"
-          onClick={() => void fetchOrders()}
-          disabled={loading}
+          onClick={() => void refresh()}
+          disabled={loading || refreshing}
           className="inline-flex items-center gap-2 rounded-xl border border-[#E5E9E4] bg-white px-5 py-3 text-sm font-medium text-[#405C49] transition hover:bg-[#F5F6F4] disabled:opacity-50"
         >
           <RefreshCw
             aria-hidden
-            className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+            className={`h-4 w-4 ${loading || refreshing ? "animate-spin" : ""}`}
           />
-          Actualiser
+          {refreshing ? "Actualisation..." : "Actualiser"}
         </button>
       </div>
 
@@ -352,6 +363,7 @@ export default function OrdersPage() {
             </h2>
             <p className="mt-1 text-sm text-[#7B857D]">
               {filteredOrders.length} commande(s) affichée(s)
+              {refreshedAt && !error && ` · actualisé à ${refreshedAt}`}
             </p>
           </div>
 
@@ -516,6 +528,8 @@ export default function OrdersPage() {
           </div>
         )}
       </section>
+
+      <WaitlistPanel refreshSignal={orders} />
 
       {canManageOrders && <MessagesPanel />}
 

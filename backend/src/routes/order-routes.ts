@@ -34,6 +34,41 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
+  // Consulter la liste d'attente (lecture seule)
+  app.get("/waitlist", async () => {
+    const entries = await prisma.waitlistEntry.findMany({
+      where: { status: { in: ["WAITING", "NOTIFIED"] } },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      include: {
+        product: { select: { code: true, name: true } },
+        productVariant: { select: { size: true, color: true } },
+        comment: { select: { userName: true } },
+      },
+    });
+
+    // Rang de chaque client dans la file de son produit (ou de sa variante).
+    const ranks = new Map<string, number>();
+
+    return {
+      success: true,
+      entries: entries.map((entry) => {
+        const queue = `${entry.productId}:${entry.productVariantId ?? ""}`;
+        const rank = (ranks.get(queue) ?? 0) + 1;
+        ranks.set(queue, rank);
+
+        return {
+          id: entry.id,
+          rank,
+          customerName: entry.comment.userName,
+          quantity: entry.quantity,
+          createdAt: entry.createdAt,
+          product: entry.product,
+          variant: entry.productVariant,
+        };
+      }),
+    };
+  });
+
   // Confirmer une commande
   app.patch<{ Params: { id: string } }>(
     "/orders/:id/confirm",
