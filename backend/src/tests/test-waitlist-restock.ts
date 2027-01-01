@@ -84,7 +84,7 @@ async function main() {
       entries[0].order.reservationExpiresAt.getTime() - Date.now() <=
         24 * 60 * 60 * 1000,
     );
-    assert.equal(entries[1].status, "WAITING");
+    assert.equal(entries[1].status, "RESERVED");
 
     // Une réservation issue de la liste d'attente doit pouvoir être confirmée.
     const confirmation = await confirmOrder(entries[0].order.id);
@@ -104,13 +104,13 @@ async function main() {
       where: { id: product.id },
     });
 
-    assert.equal(updatedProduct.stock, 4);
+    assert.equal(updatedProduct.stock, 3);
 
     console.log("SUCCÈS : le premier client FIFO a obtenu sa réservation de 24 h.");
     console.log("SUCCÈS : la réservation issue de la liste d'attente est confirmable.");
     console.log("SUCCÈS : l'entrée est passée à FULFILLED.");
-    console.log("SUCCÈS : le deuxième client reste en attente.");
-    console.log("SUCCÈS : le stock disponible est de 4 unités.");
+    console.log("SUCCÈS : le deuxième client obtient aussi sa réservation.");
+    console.log("SUCCÈS : le stock disponible est de 3 unités.");
   } finally {
     if (productId) {
       await prisma.stockMovement.deleteMany({ where: { productId } });

@@ -8,7 +8,6 @@ const RESERVATION_HOURS = 24;
  * Must be called inside a Prisma transaction.
  *
  * One entry is processed per call.
- * RESERVED and NOTIFIED entries block the queue.
  * FIFO is strict: never skip the oldest WAITING entry.
  */
 export async function reserveNextWaitlistEntryTx(
@@ -16,22 +15,6 @@ export async function reserveNextWaitlistEntryTx(
   productId: string,
   productVariantId: string | null,
 ) {
-  // An existing reservation or notification blocks the queue.
-  const activeEntry = await tx.waitlistEntry.findFirst({
-    where: {
-      productId,
-      productVariantId,
-      status: {
-        in: ["RESERVED", "NOTIFIED"],
-      },
-    },
-    select: {
-      id: true,
-    },
-  });
-
-  if (activeEntry) return null;
-
   // Get the oldest waiting entry.
   const entry = await tx.waitlistEntry.findFirst({
     where: {
@@ -138,4 +121,18 @@ export async function reserveNextWaitlistEntryTx(
   });
 
   return { entry, order };
+}
+
+/**
+ * Serves waiting customers in FIFO order for as long as the stock allows.
+ * Stops at the first customer whose quantity cannot be satisfied.
+ */
+export async function reserveWaitingEntriesTx(
+  tx: Prisma.TransactionClient,
+  productId: string,
+  productVariantId: string | null,
+) {
+  while (await reserveNextWaitlistEntryTx(tx, productId, productVariantId)) {
+    // Each turn reserves stock for one customer.
+  }
 }

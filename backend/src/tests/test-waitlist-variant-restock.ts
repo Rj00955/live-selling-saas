@@ -94,7 +94,7 @@ async function main() {
       entries[0].order.reservationExpiresAt.getTime() - Date.now() <=
         24 * 60 * 60 * 1000,
     );
-    assert.equal(entries[1].status, "WAITING");
+    assert.equal(entries[1].status, "RESERVED");
 
     const variants = await prisma.productVariant.findMany({
       where: { productId: product.id },
@@ -109,13 +109,13 @@ async function main() {
 
     assert.ok(variantM);
     assert.ok(variantL);
-    assert.equal(variantM.stock, 4);
+    assert.equal(variantM.stock, 3);
     assert.equal(variantL.stock, 2);
 
     console.log("SUCCÈS : le premier client FIFO a obtenu la réservation M / NOIR.");
-    console.log("SUCCÈS : le deuxième client reste en attente.");
+    console.log("SUCCÈS : le deuxième client obtient aussi sa réservation.");
     console.log("SUCCÈS : le délai de 24 heures a commencé dès la réservation.");
-    console.log("SUCCÈS : le stock M / NOIR est de 4 unités.");
+    console.log("SUCCÈS : le stock M / NOIR est de 3 unités.");
     console.log("SUCCÈS : le stock L / BLANC est resté à 2 unités.");
   } finally {
     if (productId) {

@@ -1,7 +1,7 @@
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/db.js";
-import { reserveNextWaitlistEntryTx } from "./waitlist-service.js";
+import { reserveWaitingEntriesTx } from "./waitlist-service.js";
 
 type CreateOrderInput = {
   productCode: string;
@@ -426,7 +426,7 @@ await tx.waitlistEntry.updateMany({
 });
 
 // Réserver le stock libéré au prochain client prioritaire.
-await reserveNextWaitlistEntryTx(
+await reserveWaitingEntriesTx(
   tx,
   order.productId,
   order.productVariantId,

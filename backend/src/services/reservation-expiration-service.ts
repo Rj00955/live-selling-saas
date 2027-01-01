@@ -1,6 +1,6 @@
 
 import { prisma } from "../config/db.js";
-import { reserveNextWaitlistEntryTx } from "./waitlist-service.js";
+import { reserveWaitingEntriesTx } from "./waitlist-service.js";
 import { recordAudit } from "../monitoring/audit.js";
 import { expirationJob } from "../monitoring/metrics.js";
 export async function expireReservations() {
@@ -95,7 +95,7 @@ await tx.waitlistEntry.updateMany({
 });
 
 // Réserver le stock libéré au prochain client FIFO.
-await reserveNextWaitlistEntryTx(
+await reserveWaitingEntriesTx(
   tx,
   order.productId,
   order.productVariantId,

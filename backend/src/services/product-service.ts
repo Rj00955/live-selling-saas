@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../config/db.js";
-import { reserveNextWaitlistEntryTx } from "./waitlist-service.js";
+import { reserveWaitingEntriesTx } from "./waitlist-service.js";
 
 type ProductVariantInput = {
   size?: string | null;
@@ -295,7 +295,7 @@ if (omittedVariants.length > 0) {
   });
 
   if (difference > 0) {
-    await reserveNextWaitlistEntryTx(tx, id, saved.id);
+    await reserveWaitingEntriesTx(tx, id, saved.id);
   }
 
   if (difference !== 0) {
@@ -353,7 +353,7 @@ data.stock = { increment: difference };
     }
 
     if (!existing.hasVariants && input.stock !== undefined && input.stock > existing.stock) {
-      await reserveNextWaitlistEntryTx(tx, id, null);
+      await reserveWaitingEntriesTx(tx, id, null);
     }
 
     return tx.product.findUniqueOrThrow({
